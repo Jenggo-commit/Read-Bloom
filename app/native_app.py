@@ -1,5 +1,6 @@
 import json
 import os
+import shutil
 import sys
 from pathlib import Path
 
@@ -14,6 +15,7 @@ from PySide6.QtWidgets import (
 
 APP_DATA = Path(os.environ.get("LOCALAPPDATA", Path.home())) / "Read Bloom"
 LIBRARY_FILE = APP_DATA / "library.json"
+SAMPLE_NAME = "white-nights-fyodor-dostoevsky.pdf"
 APP_DATA.mkdir(parents=True, exist_ok=True)
 
 STYLE = """
@@ -45,6 +47,21 @@ def load_library():
     except Exception: return []
 
 def save_library(books): LIBRARY_FILE.write_text(json.dumps(books, indent=2), encoding="utf-8")
+
+def bundled_sample_path():
+    bundle_root = Path(getattr(sys, "_MEIPASS", Path(__file__).parent))
+    return bundle_root / "assets" / "books" / SAMPLE_NAME
+
+def sample_book():
+    sample_dir = APP_DATA / "samples"; sample_dir.mkdir(parents=True, exist_ok=True)
+    destination = sample_dir / SAMPLE_NAME
+    if not destination.exists() and bundled_sample_path().exists(): shutil.copy2(bundled_sample_path(), destination)
+    pdf = fitz.open(str(destination)); pages=[]
+    for i,page in enumerate(pdf):
+        text=page.get_text("text").strip(); paragraphs=[p.strip() for p in text.split("\n\n") if p.strip()]
+        pages.append({"number":i+1,"paragraphs":paragraphs or ["This page contains visual content."]})
+    pdf.close()
+    return {"id":"sample-white-nights","title":"White Nights","author":"Fyodor Dostoevsky","source":str(destination),"pages":len(pages),"progress":0,"pages_data":pages,"color":"#c9bdf2","sample":True}
 
 class BookCard(QFrame):
     def __init__(self, book, open_callback):
@@ -83,9 +100,12 @@ class ReaderPage(QWidget):
 
 class MainWindow(QMainWindow):
     def __init__(self):
-        super().__init__(); self.setWindowTitle("Read Bloom"); self.resize(1180, 760); self.books = load_library(); self.stack = QStackedWidget(); self.setCentralWidget(self.stack)
+        super().__init__(); self.setWindowTitle("Read Bloom"); self.resize(1180, 760); self.books = load_library(); self.seed_sample(); self.stack = QStackedWidget(); self.setCentralWidget(self.stack)
         self.library_page = QWidget(); self.reader_page = ReaderPage(lambda: self.stack.setCurrentWidget(self.library_page)); self.stack.addWidget(self.library_page); self.stack.addWidget(self.reader_page)
         self.build_library(); self.setStyleSheet(STYLE)
+    def seed_sample(self):
+        if not any(book.get("id")=="sample-white-nights" for book in self.books):
+            self.books.insert(0, sample_book()); save_library(self.books)
     def build_library(self):
         outer = QHBoxLayout(self.library_page); outer.setContentsMargins(18,18,18,18); outer.setSpacing(22)
         sidebar = QFrame(); sidebar.setObjectName("Sidebar"); sidebar.setFixedWidth(190); sl = QVBoxLayout(sidebar); sl.setContentsMargins(18,24,18,20)
