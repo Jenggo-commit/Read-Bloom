@@ -1,0 +1,6 @@
+{
+  "name": "read-bloom",
+  "private": true,
+  "scripts": { "dev": "npm run dev:web", "dev:web": "next dev apps/web", "build": "next build apps/web", "lint": "next lint apps/web" },
+  "workspaces": ["apps/web"]
+}

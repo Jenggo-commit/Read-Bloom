@@ -1,0 +1,13 @@
+name: Read Bloom Deploy
+on:
+  push:
+    branches: [main]
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build frontend
+        run: echo "Connect this step to Vercel, Render, Railway, or your host using repository secrets."
+      - name: Deployment contract
+        run: echo "Every push to main should deploy the Next.js web app and restart the FastAPI service."
