@@ -1,4 +1,5 @@
 fastapi
 uvicorn[standard]
 python-multipart
-pypdf
+PySide6
+PyMuPDF

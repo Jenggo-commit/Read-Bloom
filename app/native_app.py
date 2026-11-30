@@ -1,0 +1,108 @@
+import json
+import os
+import sys
+from pathlib import Path
+
+import fitz
+from PySide6.QtCore import Qt, QSize
+from PySide6.QtGui import QAction, QFont, QIcon
+from PySide6.QtWidgets import (
+    QApplication, QDialog, QFileDialog, QFrame, QGridLayout, QHBoxLayout,
+    QLabel, QListWidget, QListWidgetItem, QMainWindow, QMessageBox, QPushButton,
+    QScrollArea, QSizePolicy, QStackedWidget, QTextBrowser, QVBoxLayout, QWidget
+)
+
+APP_DATA = Path(os.environ.get("LOCALAPPDATA", Path.home())) / "Read Bloom"
+LIBRARY_FILE = APP_DATA / "library.json"
+APP_DATA.mkdir(parents=True, exist_ok=True)
+
+STYLE = """
+QMainWindow, QWidget { background: #f7f3eb; color: #24231f; }
+QLabel { color: #24231f; }
+#Sidebar { background: #24231f; border-radius: 18px; }
+#Sidebar QLabel { color: #eee9df; }
+#Brand { font-size: 20px; font-weight: 700; padding: 8px 4px 26px; }
+#BrandMark { color: #9d8cff; }
+.SideButton { text-align: left; border: 0; border-radius: 10px; padding: 12px; color: #bcb6ab; background: transparent; font-size: 13px; }
+.SideButton:hover, .SideButton[active="true"] { color: white; background: #3b3740; }
+#MainTitle { font-size: 34px; font-weight: 700; letter-spacing: -1px; }
+.Eyebrow { color: #6d56cf; font-size: 11px; font-weight: 700; letter-spacing: 2px; }
+.Muted { color: #827e75; }
+.Primary { color: white; background: #24231f; border: 0; border-radius: 22px; padding: 12px 18px; font-weight: 700; }
+.Primary:hover { background: #6d56cf; }
+.BookCard { background: #fffdf9; border: 1px solid #e7e1d6; border-radius: 14px; }
+.BookCard:hover { border: 1px solid #9d8cff; }
+.Cover { border-radius: 10px; min-height: 170px; padding: 16px; font-size: 21px; font-weight: 700; }
+#ReaderPage { background: #f3eee4; }
+#ReaderText { background: #fffdf9; border: 0; border-radius: 16px; padding: 34px 52px; font-family: Georgia; font-size: 18px; line-height: 1.7; }
+QScrollBar:vertical { width: 8px; background: transparent; }
+QScrollBar::handle:vertical { background: #c5bde2; border-radius: 4px; }
+"""
+
+def load_library():
+    try: return json.loads(LIBRARY_FILE.read_text(encoding="utf-8"))
+    except Exception: return []
+
+def save_library(books): LIBRARY_FILE.write_text(json.dumps(books, indent=2), encoding="utf-8")
+
+class BookCard(QFrame):
+    def __init__(self, book, open_callback):
+        super().__init__(); self.setProperty("class", "BookCard"); self.setObjectName("BookCard"); self.setCursor(Qt.PointingHandCursor)
+        layout = QVBoxLayout(self); layout.setContentsMargins(12, 12, 12, 14); layout.setSpacing(9)
+        cover = QLabel(book["title"]); cover.setObjectName("Cover"); cover.setWordWrap(True); cover.setAlignment(Qt.AlignBottom | Qt.AlignLeft)
+        cover.setStyleSheet(f"background:{book.get('color','#c9bdf2')}; color:#33295b;")
+        layout.addWidget(cover)
+        title = QLabel(book["title"]); title.setStyleSheet("font-size:15px;font-weight:700;"); layout.addWidget(title)
+        meta = QLabel(f"{book['pages']} pages  ·  {book.get('progress', 0)}% read"); meta.setProperty("class", "Muted"); layout.addWidget(meta)
+        self.mousePressEvent = lambda event: open_callback(book)
+
+class ReaderPage(QWidget):
+    def __init__(self, back_callback):
+        super().__init__(); self.setObjectName("ReaderPage"); self.back = back_callback
+        root = QVBoxLayout(self); root.setContentsMargins(34, 28, 34, 28); root.setSpacing(18)
+        top = QHBoxLayout(); back = QPushButton("←  Library"); back.setProperty("class", "SideButton"); back.clicked.connect(back_callback); top.addWidget(back); top.addStretch(); self.page_label = QLabel(); self.page_label.setProperty("class", "Muted"); top.addWidget(self.page_label); root.addLayout(top)
+        self.title = QLabel(); self.title.setObjectName("MainTitle"); root.addWidget(self.title)
+        self.author = QLabel(); self.author.setProperty("class", "Muted"); root.addWidget(self.author)
+        self.text = QTextBrowser(); self.text.setObjectName("ReaderText"); self.text.setOpenExternalLinks(False); root.addWidget(self.text, 1)
+    def open_book(self, book):
+        self.title.setText(book["title"]); self.author.setText(f"{book['pages']} pages · Imported PDF")
+        sections = []
+        for page in book["pages_data"]:
+            sections.append(f"<h2>Page {page['number']}</h2>" + "".join(f"<p>{p}</p>" for p in page["paragraphs"]))
+        self.text.setHtml("".join(sections)); self.page_label.setText("Focus mode")
+
+class MainWindow(QMainWindow):
+    def __init__(self):
+        super().__init__(); self.setWindowTitle("Read Bloom"); self.resize(1180, 760); self.books = load_library(); self.stack = QStackedWidget(); self.setCentralWidget(self.stack)
+        self.library_page = QWidget(); self.reader_page = ReaderPage(lambda: self.stack.setCurrentWidget(self.library_page)); self.stack.addWidget(self.library_page); self.stack.addWidget(self.reader_page)
+        self.build_library(); self.setStyleSheet(STYLE)
+    def build_library(self):
+        outer = QHBoxLayout(self.library_page); outer.setContentsMargins(18,18,18,18); outer.setSpacing(22)
+        sidebar = QFrame(); sidebar.setObjectName("Sidebar"); sidebar.setFixedWidth(190); sl = QVBoxLayout(sidebar); sl.setContentsMargins(18,24,18,20)
+        brand = QLabel('<span id="BrandMark">✦</span> Read Bloom'); brand.setObjectName("Brand"); sl.addWidget(brand)
+        for label in ["⌂  Library", "☆  Favorites", "⌁  Notes"]:
+            b=QPushButton(label); b.setProperty("class","SideButton"); b.setProperty("active", label.startswith("⌂")); sl.addWidget(b)
+        sl.addStretch(); tip=QLabel("Your books stay\non your device."); tip.setProperty("class","Muted"); sl.addWidget(tip); outer.addWidget(sidebar)
+        content = QWidget(); cl=QVBoxLayout(content); cl.setContentsMargins(18,18,18,18); cl.setSpacing(20)
+        top=QHBoxLayout(); labels=QVBoxLayout(); e=QLabel("YOUR READING ROOM"); e.setProperty("class","Eyebrow"); labels.addWidget(e); h=QLabel("Good to see you again."); h.setObjectName("MainTitle"); labels.addWidget(h); top.addLayout(labels); top.addStretch(); imp=QPushButton("Import PDF  +"); imp.setProperty("class","Primary"); imp.clicked.connect(self.import_pdf); top.addWidget(imp); cl.addLayout(top)
+        self.grid=QGridLayout(); self.grid.setSpacing(16); cl.addLayout(self.grid); cl.addStretch(); outer.addWidget(content,1); self.render_books()
+    def render_books(self):
+        while self.grid.count(): self.grid.takeAt(0).widget().deleteLater()
+        if not self.books:
+            empty=QLabel("Your library is waiting.\nImport a PDF to begin reading."); empty.setProperty("class","Muted"); empty.setAlignment(Qt.AlignCenter); self.grid.addWidget(empty,0,0,1,3); return
+        for i,book in enumerate(self.books): self.grid.addWidget(BookCard(book,self.open_book), i//3, i%3)
+    def import_pdf(self):
+        path,_=QFileDialog.getOpenFileName(self,"Import a PDF",str(Path.home()),"PDF files (*.pdf)")
+        if not path:return
+        try:
+            pdf=fitz.open(path); pages=[]
+            for i in range(len(pdf)):
+                text=pdf[i].get_text("text").strip(); paragraphs=[p.strip() for p in text.split("\n\n") if p.strip()]
+                pages.append({"number":i+1,"paragraphs":paragraphs or ["This page has no selectable text. OCR support is coming soon."]})
+            book={"title":Path(path).stem.replace("_"," ").title(),"source":path,"pages":len(pages),"progress":0,"pages_data":pages,"color":["#c9bdf2","#b7d0b9","#e7c68f","#d8c3b3"][len(self.books)%4]}
+            self.books.append(book); save_library(self.books); self.render_books(); self.open_book(book)
+        except Exception as exc: QMessageBox.critical(self,"Could not open PDF",str(exc))
+    def open_book(self, book): self.reader_page.open_book(book); self.stack.setCurrentWidget(self.reader_page)
+
+if __name__ == "__main__":
+    app=QApplication(sys.argv); app.setApplicationName("Read Bloom"); app.setStyle("Fusion"); window=MainWindow(); window.show(); sys.exit(app.exec())
