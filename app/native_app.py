@@ -5,7 +5,7 @@ from pathlib import Path
 
 import fitz
 from PySide6.QtCore import Qt, QSize
-from PySide6.QtGui import QAction, QFont, QIcon
+from PySide6.QtGui import QAction, QFont, QIcon, QImage, QPixmap
 from PySide6.QtWidgets import (
     QApplication, QDialog, QFileDialog, QFrame, QGridLayout, QHBoxLayout,
     QLabel, QListWidget, QListWidgetItem, QMainWindow, QMessageBox, QPushButton,
@@ -34,7 +34,8 @@ QLabel { color: #24231f; }
 .BookCard:hover { border: 1px solid #9d8cff; }
 .Cover { border-radius: 10px; min-height: 170px; padding: 16px; font-size: 21px; font-weight: 700; }
 #ReaderPage { background: #f3eee4; }
-#ReaderText { background: #fffdf9; border: 0; border-radius: 16px; padding: 34px 52px; font-family: Georgia; font-size: 18px; line-height: 1.7; }
+#ReaderCanvas { background: #e9e2d6; border: 0; border-radius: 16px; }
+#PageFrame { background: #fffdf9; border: 1px solid #ddd3c3; border-radius: 2px; }
 QScrollBar:vertical { width: 8px; background: transparent; }
 QScrollBar::handle:vertical { background: #c5bde2; border-radius: 4px; }
 """
@@ -59,17 +60,26 @@ class BookCard(QFrame):
 class ReaderPage(QWidget):
     def __init__(self, back_callback):
         super().__init__(); self.setObjectName("ReaderPage"); self.back = back_callback
-        root = QVBoxLayout(self); root.setContentsMargins(34, 28, 34, 28); root.setSpacing(18)
-        top = QHBoxLayout(); back = QPushButton("←  Library"); back.setProperty("class", "SideButton"); back.clicked.connect(back_callback); top.addWidget(back); top.addStretch(); self.page_label = QLabel(); self.page_label.setProperty("class", "Muted"); top.addWidget(self.page_label); root.addLayout(top)
+        root = QVBoxLayout(self); root.setContentsMargins(28, 20, 28, 20); root.setSpacing(12)
+        top = QHBoxLayout(); back = QPushButton("←  Library"); back.setProperty("class", "SideButton"); back.clicked.connect(back_callback); top.addWidget(back); top.addStretch(); self.page_label = QLabel(); self.page_label.setProperty("class", "Muted"); top.addWidget(self.page_label); minus=QPushButton("−"); plus=QPushButton("+"); minus.clicked.connect(lambda: self.set_zoom(self.zoom-.1)); plus.clicked.connect(lambda: self.set_zoom(self.zoom+.1)); top.addWidget(minus); top.addWidget(plus); root.addLayout(top)
         self.title = QLabel(); self.title.setObjectName("MainTitle"); root.addWidget(self.title)
         self.author = QLabel(); self.author.setProperty("class", "Muted"); root.addWidget(self.author)
-        self.text = QTextBrowser(); self.text.setObjectName("ReaderText"); self.text.setOpenExternalLinks(False); root.addWidget(self.text, 1)
+        self.canvas = QScrollArea(); self.canvas.setObjectName("ReaderCanvas"); self.canvas.setWidgetResizable(True); self.zoom=1.0; self.page_column=QWidget(); self.page_layout=QVBoxLayout(self.page_column); self.page_layout.setContentsMargins(30,30,30,30); self.page_layout.setSpacing(24); self.canvas.setWidget(self.page_column); root.addWidget(self.canvas, 1)
+    def set_zoom(self, value):
+        self.zoom=max(.6,min(1.8,value));
+        for label in self.page_column.findChildren(QLabel):
+            if hasattr(label,'_source_pixmap'): label.setPixmap(label._source_pixmap.scaledToWidth(int(label._source_pixmap.width()*self.zoom),Qt.SmoothTransformation))
     def open_book(self, book):
-        self.title.setText(book["title"]); self.author.setText(f"{book['pages']} pages · Imported PDF")
-        sections = []
-        for page in book["pages_data"]:
-            sections.append(f"<h2>Page {page['number']}</h2>" + "".join(f"<p>{p}</p>" for p in page["paragraphs"]))
-        self.text.setHtml("".join(sections)); self.page_label.setText("Focus mode")
+        self.title.setText(book["title"]); self.author.setText(f"{book['pages']} pages · Original page layout preserved"); self.page_label.setText(f"{book['pages']} pages")
+        while self.page_layout.count(): self.page_layout.takeAt(0).widget().deleteLater()
+        try:
+            pdf=fitz.open(book["source"])
+            for number,page in enumerate(pdf):
+                pix=page.get_pixmap(matrix=fitz.Matrix(1.15,1.15),alpha=False)
+                image=QImage(pix.samples,pix.width,pix.height,pix.stride,QImage.Format_RGB888).copy(); label=QLabel(); label.setObjectName("PageFrame"); label.setAlignment(Qt.AlignCenter); label._source_pixmap=QPixmap.fromImage(image); label.setPixmap(label._source_pixmap.scaledToWidth(int(label._source_pixmap.width()*self.zoom),Qt.SmoothTransformation)); self.page_layout.addWidget(label)
+            pdf.close()
+        except Exception as exc:
+            error=QLabel(f"Could not render this PDF page-by-page:\n{exc}"); error.setWordWrap(True); self.page_layout.addWidget(error)
 
 class MainWindow(QMainWindow):
     def __init__(self):
