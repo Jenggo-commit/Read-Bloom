@@ -19,27 +19,27 @@ SAMPLE_NAME = "white-nights-fyodor-dostoevsky.pdf"
 APP_DATA.mkdir(parents=True, exist_ok=True)
 
 STYLE = """
-QMainWindow, QWidget { background: #f7f3eb; color: #24231f; }
-QLabel { color: #24231f; }
-#Sidebar { background: #24231f; border-radius: 20px; }
-#Sidebar QLabel { color: #eee9df; }
+QMainWindow, QWidget { background: #f5f5f7; color: #1d1d1f; font-family: "Segoe UI", "Helvetica Neue", sans-serif; }
+QLabel { color: #1d1d1f; }
+#Sidebar { background: #ffffffcc; border: 1px solid #ffffff; border-radius: 22px; }
+#Sidebar QLabel { color: #1d1d1f; }
 #Brand { font-size: 20px; font-weight: 700; padding: 8px 4px 26px; }
-#BrandMark { color: #9d8cff; }
-.SideButton { text-align: left; border: 0; border-radius: 11px; padding: 12px; color: #bcb6ab; background: transparent; font-size: 13px; }
-.SideButton:hover, .SideButton[active="true"] { color: white; background: #403a48; }
-#MainTitle { font-size: 34px; font-weight: 700; letter-spacing: -1px; }
-.Eyebrow { color: #6d56cf; font-size: 11px; font-weight: 700; letter-spacing: 2px; }
-.Muted { color: #827e75; }
-.Primary { color: white; background: #24231f; border: 0; border-radius: 22px; padding: 12px 18px; font-weight: 700; }
+#BrandMark { color: #6d56cf; }
+.SideButton { text-align: left; border: 0; border-radius: 11px; padding: 12px; color: #73737a; background: transparent; font-size: 13px; }
+.SideButton:hover, .SideButton[active="true"] { color: #1d1d1f; background: #ececf1; }
+#MainTitle { font-size: 34px; font-weight: 700; letter-spacing: -1.2px; }
+.Eyebrow { color: #6d56cf; font-size: 10px; font-weight: 700; letter-spacing: 1.8px; }
+.Muted { color: #86868b; }
+.Primary { color: white; background: #1d1d1f; border: 0; border-radius: 22px; padding: 12px 18px; font-weight: 700; }
 .Primary:hover { background: #6d56cf; }
-#BookCard { background: #fffdf9; border: 1px solid #e7e1d6; border-radius: 16px; }
-#BookCard:hover { background: #ffffff; border: 1px solid #9d8cff; }
-#Cover { border-radius: 11px; min-height: 190px; padding: 16px; font-size: 21px; font-weight: 700; }
-.ToolbarButton { border: 1px solid #ded8ca; border-radius: 9px; padding: 7px 11px; background: #fffdf9; color: #6d56cf; font-weight: 700; }
+#BookCard { background: #ffffff; border: 1px solid #e5e5ea; border-radius: 18px; }
+#BookCard:hover { background: #ffffff; border: 1px solid #b4a9f1; }
+#Cover { border-radius: 13px; min-height: 190px; padding: 16px; font-size: 21px; font-weight: 700; }
+.ToolbarButton { border: 1px solid #dedee3; border-radius: 9px; padding: 7px 11px; background: #ffffff; color: #6d56cf; font-weight: 700; }
 .ToolbarButton:hover { background: #6d56cf; color: white; }
-#ReaderPage { background: #f3eee4; }
-#ReaderCanvas { background: #e9e2d6; border: 0; border-radius: 16px; }
-#PageFrame { background: #fffdf9; border: 1px solid #ddd3c3; border-radius: 2px; }
+#ReaderPage { background: #f5f5f7; }
+#ReaderCanvas { background: #e8e8ed; border: 0; border-radius: 18px; }
+#PageFrame { background: #ffffff; border: 1px solid #dedee3; border-radius: 4px; }
 QScrollBar:vertical { width: 8px; background: transparent; }
 QScrollBar::handle:vertical { background: #c5bde2; border-radius: 4px; }
 """
