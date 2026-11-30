@@ -9,7 +9,7 @@ from PySide6.QtCore import Qt, QSize, QPropertyAnimation, QEasingCurve, QTimer, 
 from PySide6.QtGui import QAction, QFont, QIcon, QImage, QPixmap
 from PySide6.QtWidgets import (
     QApplication, QDialog, QFileDialog, QFrame, QGridLayout, QHBoxLayout,
-    QLabel, QListWidget, QListWidgetItem, QMainWindow, QMessageBox, QPushButton,
+    QLabel, QListWidget, QListWidgetItem, QMainWindow, QMessageBox, QPushButton, QProgressBar,
     QScrollArea, QSizePolicy, QStackedWidget, QTextBrowser, QVBoxLayout, QWidget, QGraphicsDropShadowEffect, QLineEdit, QTextEdit
 )
 
@@ -19,19 +19,19 @@ SAMPLE_NAME = "white-nights-fyodor-dostoevsky.pdf"
 APP_DATA.mkdir(parents=True, exist_ok=True)
 
 STYLE = """
-QMainWindow, QWidget { background: #eef7f1; color: #26342d; font-family: "Avenir Next", "Segoe UI", sans-serif; }
+QMainWindow, QWidget { background: #f8f4ee; color: #29243c; font-family: "Avenir Next", "Segoe UI", sans-serif; }
 QLabel { color: #1d1d1f; }
-#Sidebar { background: #ffffff; border: 1px solid #e8eee9; border-radius: 0px; }
+#Sidebar { background: #f0e8dc; border: 1px solid #e9dfd2; border-radius: 18px; }
 #Sidebar QLabel { color: #1d1d1f; }
 #Brand { font-size: 19px; font-weight: 700; padding: 8px 4px 26px; }
 #BrandMark { color: #0b6b28; }
 .SideButton { text-align: left; border: 0; border-radius: 11px; padding: 12px; color: #81766f; background: transparent; font-size: 13px; }
-.SideButton:hover, .SideButton[active="true"] { color: #0b6b28; background: #eff8f1; }
+.SideButton:hover, .SideButton[active="true"] { color: #b96556; background: #eadbd5; }
 #MainTitle { font-family: "Baskerville", Georgia, serif; font-size: 34px; font-weight: 700; letter-spacing: -1.2px; }
-.Eyebrow { color: #0b6b28; font-size: 10px; font-weight: 700; letter-spacing: 1.8px; }
+.Eyebrow { color: #b96556; font-size: 10px; font-weight: 700; letter-spacing: 1.8px; }
 .Muted { color: #8d8178; }
-.Primary { color: white; background: #08752b; border: 0; border-radius: 7px; padding: 12px 18px; font-weight: 700; }
-.Primary:hover { background: #075d22; }
+.Primary { color: white; background: #b96556; border: 0; border-radius: 7px; padding: 12px 18px; font-weight: 700; }
+.Primary:hover { background: #a45245; }
 #BookCard { background: #ffffff; border: 1px solid #e7ece8; border-radius: 16px; }
 #BookCard:hover { background: #ffffff; border: 1px solid #b9d9c0; }
 #Cover { border-radius: 0px; min-height: 190px; padding: 0px; font-family: "Baskerville", Georgia, serif; font-size: 21px; font-weight: 700; }
@@ -40,7 +40,7 @@ QLabel { color: #1d1d1f; }
 QLineEdit { background: #ffffff; border: 1px solid #d7ded8; border-radius: 22px; padding: 10px 16px; color: #26342d; selection-background-color: #cce8d2; }
 QLineEdit:focus { border: 1px solid #72ae7f; }
 .CardAction { border: 0; border-radius: 8px; padding: 6px 8px; background: transparent; color: #6d7d73; font-size: 11px; }
-.CardAction:hover { background: #dcefe0; color: #0b6b28; }
+.CardAction:hover { background: #f3ece3; color: #b96556; }
 #ReaderPage { background: #eef7f1; }
 #ReaderCanvas { background: #eee4d8; border: 0; border-radius: 18px; }
 #PageFrame { background: #fffdf9; border: 1px solid #e5d8ca; border-radius: 4px; }
@@ -84,6 +84,8 @@ class BookCard(QFrame):
         title = QLabel(book["title"]); title.setStyleSheet("font-size:15px;font-weight:700;background:transparent;color:#17251d;"); title.setWordWrap(True); details.addWidget(title)
         category=QLabel(book.get("category","Novel")); category.setStyleSheet("font-size:11px;color:#0b6b28;background:transparent;"); details.addWidget(category)
         description=QLabel(book.get("description","A quiet place to return to a good story.")); description.setStyleSheet("font-size:11px;color:#7a847d;background:transparent;"); description.setWordWrap(True); details.addWidget(description,1)
+        author = QLabel(book.get("author","Personal library")); author.setStyleSheet("font-size:11px;color:#857a70;background:transparent;"); details.addWidget(author)
+        progress=QProgressBar(); progress.setRange(0,100); progress.setValue(int(book.get("progress",0))); progress.setTextVisible(False); progress.setFixedHeight(4); progress.setStyleSheet("QProgressBar{background:#f1ebe4;border:0;border-radius:2px;} QProgressBar::chunk{background:#b96556;border-radius:2px;}"); details.addWidget(progress)
         meta = QLabel(f"{book['pages']} pages  ·  {book.get('progress', 0)}% read"); meta.setProperty("class", "Muted"); meta.setStyleSheet("color:#86868b;background:transparent;font-size:11px;"); details.addWidget(meta)
         actions=QHBoxLayout(); fav=QPushButton("★ Favorite" if book.get("favorite") else "☆ Favorite"); fav.setProperty("class","CardAction"); fav.clicked.connect(lambda: favorite_callback(book)); note=QPushButton("Note"); note.setProperty("class","CardAction"); note.clicked.connect(lambda: note_callback(book)); actions.addWidget(fav); actions.addWidget(note); actions.addStretch(); details.addLayout(actions); layout.addLayout(details,1)
         self.mousePressEvent = lambda event: open_callback(book)
@@ -169,8 +171,8 @@ class MainWindow(QMainWindow):
         for label,section in [("⌂  Home","library"),("▣  Library","library"),("☆  Favorites","favorites"),("✎  Notes","notes"),("✦  Highlights","highlights"),("⚙  Settings","settings")]:
             b=SmoothSideButton(label); b.setProperty("active", section=="library"); b.clicked.connect(lambda checked=False,s=section:self.set_section(s)); sl.addWidget(b)
         sl.addStretch(); profile=QLabel("●  Reader\n    Local library"); profile.setStyleSheet("background:#e9f6ec;border:1px solid #b8d6be;border-radius:18px;padding:10px;color:#0b6b28;"); sl.addWidget(profile); outer.addWidget(sidebar)
-        content = QWidget(); content.setStyleSheet("background:#eef7f1;"); cl=QVBoxLayout(content); cl.setContentsMargins(28,20,28,20); cl.setSpacing(18)
-        top=QHBoxLayout(); labels=QVBoxLayout(); e=QLabel("LIBRARY"); e.setProperty("class","Eyebrow"); labels.addWidget(e); h=QLabel(f"My books ({len(self.books)})"); h.setObjectName("MainTitle"); labels.addWidget(h); top.addLayout(labels); top.addStretch(); self.search=QLineEdit(); self.search.setPlaceholderText("Search"); self.search.setFixedWidth(360); self.search.textChanged.connect(self.set_search); top.addWidget(self.search); filter_button=QPushButton("All categories ⌄"); filter_button.setProperty("class","ToolbarButton"); filter_button.clicked.connect(self.cycle_category); self.filter_button=filter_button; top.addWidget(filter_button); imp=QPushButton("Import PDF  +"); imp.setProperty("class","Primary"); imp.clicked.connect(self.import_pdf); top.addWidget(imp); cl.addLayout(top)
+        content = QWidget(); content.setStyleSheet("background:#f8f4ee;"); cl=QVBoxLayout(content); cl.setContentsMargins(28,20,28,20); cl.setSpacing(18)
+        top=QHBoxLayout(); labels=QVBoxLayout(); e=QLabel("YOUR LIBRARY"); e.setProperty("class","Eyebrow"); labels.addWidget(e); h=QLabel("Your reading room"); h.setObjectName("MainTitle"); labels.addWidget(h); sub=QLabel("A little space for your favorite stories."); sub.setProperty("class","Muted"); labels.addWidget(sub); top.addLayout(labels); top.addStretch(); self.search=QLineEdit(); self.search.setPlaceholderText("Search books or authors"); self.search.setFixedWidth(360); self.search.textChanged.connect(self.set_search); top.addWidget(self.search); filter_button=QPushButton("All categories ⌄"); filter_button.setProperty("class","ToolbarButton"); filter_button.clicked.connect(self.cycle_category); self.filter_button=filter_button; top.addWidget(filter_button); imp=QPushButton("Import PDF  +"); imp.setProperty("class","Primary"); imp.clicked.connect(self.import_pdf); top.addWidget(imp); cl.addLayout(top)
         self.continue_label=QLabel("CONTINUE READING"); self.continue_label.setProperty("class","Eyebrow"); cl.addWidget(self.continue_label)
         self.grid=QGridLayout(); self.grid.setSpacing(18); self.grid.setAlignment(Qt.AlignLeft|Qt.AlignTop); cl.addLayout(self.grid); cl.addStretch(); outer.addWidget(content,1); self.render_books()
     def render_books(self):
@@ -180,7 +182,8 @@ class MainWindow(QMainWindow):
         visible=[]; seen=set()
         for b in self.books:
             key=b["title"].lower().replace("-", " ").strip()
-            if key not in seen and self.matches_section(b) and self.search_text in b["title"].lower() and (not self.category_filter or b.get("category","Novel")==self.category_filter): visible.append(b); seen.add(key)
+            searchable=(b["title"]+" "+b.get("author","")).lower()
+            if key not in seen and self.matches_section(b) and self.search_text in searchable and (not self.category_filter or b.get("category","Novel")==self.category_filter): visible.append(b); seen.add(key)
         if not visible:
             empty=QLabel("Nothing here yet. Try another search or import a book."); empty.setProperty("class","Muted"); empty.setAlignment(Qt.AlignCenter); self.grid.addWidget(empty,0,0,1,3); return
         for i,book in enumerate(visible): self.grid.addWidget(BookCard(book,self.open_book,self.toggle_favorite,self.edit_note), i//2, i%2)
