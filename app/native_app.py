@@ -5,12 +5,12 @@ import sys
 from pathlib import Path
 
 import fitz
-from PySide6.QtCore import Qt, QSize
+from PySide6.QtCore import Qt, QSize, QPropertyAnimation, QEasingCurve
 from PySide6.QtGui import QAction, QFont, QIcon, QImage, QPixmap
 from PySide6.QtWidgets import (
     QApplication, QDialog, QFileDialog, QFrame, QGridLayout, QHBoxLayout,
     QLabel, QListWidget, QListWidgetItem, QMainWindow, QMessageBox, QPushButton,
-    QScrollArea, QSizePolicy, QStackedWidget, QTextBrowser, QVBoxLayout, QWidget
+    QScrollArea, QSizePolicy, QStackedWidget, QTextBrowser, QVBoxLayout, QWidget, QGraphicsDropShadowEffect
 )
 
 APP_DATA = Path(os.environ.get("LOCALAPPDATA", Path.home())) / "Read Bloom"
@@ -21,20 +21,22 @@ APP_DATA.mkdir(parents=True, exist_ok=True)
 STYLE = """
 QMainWindow, QWidget { background: #f7f3eb; color: #24231f; }
 QLabel { color: #24231f; }
-#Sidebar { background: #24231f; border-radius: 18px; }
+#Sidebar { background: #24231f; border-radius: 20px; }
 #Sidebar QLabel { color: #eee9df; }
 #Brand { font-size: 20px; font-weight: 700; padding: 8px 4px 26px; }
 #BrandMark { color: #9d8cff; }
-.SideButton { text-align: left; border: 0; border-radius: 10px; padding: 12px; color: #bcb6ab; background: transparent; font-size: 13px; }
-.SideButton:hover, .SideButton[active="true"] { color: white; background: #3b3740; }
+.SideButton { text-align: left; border: 0; border-radius: 11px; padding: 12px; color: #bcb6ab; background: transparent; font-size: 13px; }
+.SideButton:hover, .SideButton[active="true"] { color: white; background: #403a48; }
 #MainTitle { font-size: 34px; font-weight: 700; letter-spacing: -1px; }
 .Eyebrow { color: #6d56cf; font-size: 11px; font-weight: 700; letter-spacing: 2px; }
 .Muted { color: #827e75; }
 .Primary { color: white; background: #24231f; border: 0; border-radius: 22px; padding: 12px 18px; font-weight: 700; }
 .Primary:hover { background: #6d56cf; }
-.BookCard { background: #fffdf9; border: 1px solid #e7e1d6; border-radius: 14px; }
-.BookCard:hover { border: 1px solid #9d8cff; }
-.Cover { border-radius: 10px; min-height: 170px; padding: 16px; font-size: 21px; font-weight: 700; }
+#BookCard { background: #fffdf9; border: 1px solid #e7e1d6; border-radius: 16px; }
+#BookCard:hover { background: #ffffff; border: 1px solid #9d8cff; }
+#Cover { border-radius: 11px; min-height: 190px; padding: 16px; font-size: 21px; font-weight: 700; }
+.ToolbarButton { border: 1px solid #ded8ca; border-radius: 9px; padding: 7px 11px; background: #fffdf9; color: #6d56cf; font-weight: 700; }
+.ToolbarButton:hover { background: #6d56cf; color: white; }
 #ReaderPage { background: #f3eee4; }
 #ReaderCanvas { background: #e9e2d6; border: 0; border-radius: 16px; }
 #PageFrame { background: #fffdf9; border: 1px solid #ddd3c3; border-radius: 2px; }
@@ -65,20 +67,25 @@ def sample_book():
 
 class BookCard(QFrame):
     def __init__(self, book, open_callback):
-        super().__init__(); self.setProperty("class", "BookCard"); self.setObjectName("BookCard"); self.setCursor(Qt.PointingHandCursor)
+        super().__init__(); self.setObjectName("BookCard"); self.setCursor(Qt.PointingHandCursor); self.setMinimumWidth(205)
+        self.shadow=QGraphicsDropShadowEffect(self); self.shadow.setBlurRadius(12); self.shadow.setOffset(0,5); self.shadow.setColor(Qt.black); self.setGraphicsEffect(self.shadow)
         layout = QVBoxLayout(self); layout.setContentsMargins(12, 12, 12, 14); layout.setSpacing(9)
-        cover = QLabel(book["title"]); cover.setObjectName("Cover"); cover.setWordWrap(True); cover.setAlignment(Qt.AlignBottom | Qt.AlignLeft)
+        cover = QLabel(book["title"]); cover.setObjectName("Cover"); cover.setWordWrap(True); cover.setAlignment(Qt.AlignBottom | Qt.AlignLeft); self.cover=cover
         cover.setStyleSheet(f"background:{book.get('color','#c9bdf2')}; color:#33295b;")
         layout.addWidget(cover)
         title = QLabel(book["title"]); title.setStyleSheet("font-size:15px;font-weight:700;"); layout.addWidget(title)
         meta = QLabel(f"{book['pages']} pages  ·  {book.get('progress', 0)}% read"); meta.setProperty("class", "Muted"); layout.addWidget(meta)
         self.mousePressEvent = lambda event: open_callback(book)
+    def enterEvent(self, event):
+        self.hover_anim=QPropertyAnimation(self.shadow,b"blurRadius",self); self.hover_anim.setDuration(180); self.hover_anim.setStartValue(12); self.hover_anim.setEndValue(25); self.hover_anim.setEasingCurve(QEasingCurve.OutCubic); self.hover_anim.start(); super().enterEvent(event)
+    def leaveEvent(self, event):
+        self.hover_anim=QPropertyAnimation(self.shadow,b"blurRadius",self); self.hover_anim.setDuration(180); self.hover_anim.setStartValue(25); self.hover_anim.setEndValue(12); self.hover_anim.setEasingCurve(QEasingCurve.OutCubic); self.hover_anim.start(); super().leaveEvent(event)
 
 class ReaderPage(QWidget):
     def __init__(self, back_callback):
         super().__init__(); self.setObjectName("ReaderPage"); self.back = back_callback
         root = QVBoxLayout(self); root.setContentsMargins(28, 20, 28, 20); root.setSpacing(12)
-        top = QHBoxLayout(); back = QPushButton("←  Library"); back.setProperty("class", "SideButton"); back.clicked.connect(back_callback); top.addWidget(back); top.addStretch(); self.page_label = QLabel(); self.page_label.setProperty("class", "Muted"); top.addWidget(self.page_label); minus=QPushButton("−"); plus=QPushButton("+"); minus.clicked.connect(lambda: self.set_zoom(self.zoom-.1)); plus.clicked.connect(lambda: self.set_zoom(self.zoom+.1)); top.addWidget(minus); top.addWidget(plus); root.addLayout(top)
+        top = QHBoxLayout(); back = QPushButton("←  Library"); back.setProperty("class", "SideButton"); back.clicked.connect(back_callback); top.addWidget(back); top.addStretch(); self.page_label = QLabel(); self.page_label.setProperty("class", "Muted"); top.addWidget(self.page_label); minus=QPushButton("−"); plus=QPushButton("+"); minus.setProperty("class","ToolbarButton"); plus.setProperty("class","ToolbarButton"); minus.clicked.connect(lambda: self.set_zoom(self.zoom-.1)); plus.clicked.connect(lambda: self.set_zoom(self.zoom+.1)); top.addWidget(minus); top.addWidget(plus); root.addLayout(top)
         self.title = QLabel(); self.title.setObjectName("MainTitle"); root.addWidget(self.title)
         self.author = QLabel(); self.author.setProperty("class", "Muted"); root.addWidget(self.author)
         self.canvas = QScrollArea(); self.canvas.setObjectName("ReaderCanvas"); self.canvas.setWidgetResizable(True); self.zoom=1.0; self.page_column=QWidget(); self.page_layout=QVBoxLayout(self.page_column); self.page_layout.setContentsMargins(30,30,30,30); self.page_layout.setSpacing(24); self.canvas.setWidget(self.page_column); root.addWidget(self.canvas, 1)
