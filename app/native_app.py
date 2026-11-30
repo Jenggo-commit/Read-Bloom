@@ -19,31 +19,31 @@ SAMPLE_NAME = "white-nights-fyodor-dostoevsky.pdf"
 APP_DATA.mkdir(parents=True, exist_ok=True)
 
 STYLE = """
-QMainWindow, QWidget { background: #f5f5f7; color: #1d1d1f; font-family: "Segoe UI", "Helvetica Neue", sans-serif; }
+QMainWindow, QWidget { background: #faf7f1; color: #302b2b; font-family: "Avenir Next", "Segoe UI", sans-serif; }
 QLabel { color: #1d1d1f; }
-#Sidebar { background: #e9e9ee; border: 1px solid #dedee3; border-radius: 18px; }
+#Sidebar { background: #f1eadf; border: 1px solid #e6dacb; border-radius: 18px; }
 #Sidebar QLabel { color: #1d1d1f; }
 #Brand { font-size: 19px; font-weight: 700; padding: 8px 4px 26px; }
-#BrandMark { color: #6d56cf; }
-.SideButton { text-align: left; border: 0; border-radius: 11px; padding: 12px; color: #73737a; background: transparent; font-size: 13px; }
-.SideButton:hover, .SideButton[active="true"] { color: #1d1d1f; background: #ececf1; }
-#MainTitle { font-size: 31px; font-weight: 700; letter-spacing: -1.2px; }
-.Eyebrow { color: #6d56cf; font-size: 10px; font-weight: 700; letter-spacing: 1.8px; }
-.Muted { color: #86868b; }
-.Primary { color: white; background: #1d1d1f; border: 0; border-radius: 22px; padding: 12px 18px; font-weight: 700; }
-.Primary:hover { background: #6d56cf; }
-#BookCard { background: #ffffff; border: 1px solid #e5e5ea; border-radius: 16px; }
-#BookCard:hover { background: #ffffff; border: 1px solid #b4a9f1; }
-#Cover { border-radius: 12px; min-height: 168px; padding: 16px; font-size: 20px; font-weight: 700; }
-.ToolbarButton { border: 1px solid #dedee3; border-radius: 9px; padding: 7px 11px; background: #ffffff; color: #6d56cf; font-weight: 700; }
-.ToolbarButton:hover { background: #6d56cf; color: white; }
-QLineEdit { background: #ffffff; border: 1px solid #dedee3; border-radius: 12px; padding: 10px 13px; color: #1d1d1f; selection-background-color: #c9bdf2; }
-QLineEdit:focus { border: 1px solid #9d8cff; }
-.CardAction { border: 0; border-radius: 8px; padding: 6px 8px; background: #f1f1f4; color: #6d6d73; font-size: 11px; }
-.CardAction:hover { background: #ece7ff; color: #6d56cf; }
-#ReaderPage { background: #f5f5f7; }
-#ReaderCanvas { background: #e8e8ed; border: 0; border-radius: 18px; }
-#PageFrame { background: #ffffff; border: 1px solid #dedee3; border-radius: 4px; }
+#BrandMark { color: #d47763; }
+.SideButton { text-align: left; border: 0; border-radius: 11px; padding: 12px; color: #81766f; background: transparent; font-size: 13px; }
+.SideButton:hover, .SideButton[active="true"] { color: #302b2b; background: #e6d8c9; }
+#MainTitle { font-family: "Baskerville", Georgia, serif; font-size: 34px; font-weight: 700; letter-spacing: -1.2px; }
+.Eyebrow { color: #b56455; font-size: 10px; font-weight: 700; letter-spacing: 1.8px; }
+.Muted { color: #8d8178; }
+.Primary { color: white; background: #b56455; border: 0; border-radius: 22px; padding: 12px 18px; font-weight: 700; }
+.Primary:hover { background: #934d43; }
+#BookCard { background: #fffdf9; border: 1px solid #eadfd3; border-radius: 16px; }
+#BookCard:hover { background: #ffffff; border: 1px solid #d7a093; }
+#Cover { border-radius: 12px; min-height: 168px; padding: 16px; font-family: "Baskerville", Georgia, serif; font-size: 21px; font-weight: 700; }
+.ToolbarButton { border: 1px solid #e1d5c8; border-radius: 9px; padding: 7px 11px; background: #fffdf9; color: #b56455; font-weight: 700; }
+.ToolbarButton:hover { background: #b56455; color: white; }
+QLineEdit { background: #fffdf9; border: 1px solid #e1d5c8; border-radius: 12px; padding: 10px 13px; color: #302b2b; selection-background-color: #e9c9bd; }
+QLineEdit:focus { border: 1px solid #d7a093; }
+.CardAction { border: 0; border-radius: 8px; padding: 6px 8px; background: #f2ebe2; color: #81766f; font-size: 11px; }
+.CardAction:hover { background: #f1dcd4; color: #a4574b; }
+#ReaderPage { background: #faf7f1; }
+#ReaderCanvas { background: #eee4d8; border: 0; border-radius: 18px; }
+#PageFrame { background: #fffdf9; border: 1px solid #e5d8ca; border-radius: 4px; }
 QScrollBar:vertical { width: 8px; background: transparent; }
 QScrollBar::handle:vertical { background: #c5bde2; border-radius: 4px; }
 """
