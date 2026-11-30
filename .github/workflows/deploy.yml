@@ -7,7 +7,5 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Deploy website
-        run: echo "Deploy the website folder to GitHub Pages or a static host."
-      - name: Publish app release
+      - name: Build application release
         run: echo "Build app/launcher.py and attach app/dist/ReadBloom/ReadBloom.exe to a GitHub Release."
