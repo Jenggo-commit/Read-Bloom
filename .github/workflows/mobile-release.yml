@@ -36,7 +36,7 @@ jobs:
         run: |
           npm exec -- eas-cli build --platform android --profile preview --non-interactive --wait
           npm exec -- eas-cli build:list --platform android --limit 1 --json > eas-build.json
-          echo "artifact_url=$(node -e \"const b=require('./eas-build.json'); console.log(b[0].artifacts.buildUrl)\")" >> "$GITHUB_OUTPUT"
+          echo "artifact_url=$(jq -r '.[0].artifacts.buildUrl' eas-build.json)" >> "$GITHUB_OUTPUT"
 
       - name: Download APK
         run: curl -L --fail "${{ steps.eas-build.outputs.artifact_url }}" -o ReadBloom-Android.apk
