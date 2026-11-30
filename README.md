@@ -1,26 +1,31 @@
 # Read Bloom
 
-Read Bloom is a full-stack PDF-to-book reader.
+Read Bloom is an open-source reading app that turns PDFs into a calmer book-reading experience.
 
-## Run locally
+## Repository layout
 
-Terminal 1:
+- `app/` - the actual Read Bloom application: FastAPI backend, reader UI, PDF import, and Windows launcher.
+- `website/` - the public welcome and download page for Read Bloom.
+- `.github/workflows/` - CI and deployment workflows.
+
+## Run the app locally
 
 ```powershell
+cd app
 python -m uvicorn app:app --reload --port 8000
 ```
 
-Terminal 2, after installing Node.js:
+Open `http://127.0.0.1:8000`.
+
+## Build the Windows app
 
 ```powershell
-npm install
-npm run dev
+cd app
+python -m PyInstaller --noconfirm --onedir --name ReadBloom --add-data "assets;assets" launcher.py
 ```
 
-The FastAPI app is the working backend and serves the current UI. The Next.js workspace is the framework-based frontend entry point and can be progressively migrated from the compatibility shell into native React screens.
+Publish `app/dist/ReadBloom/ReadBloom.exe` as a GitHub Release asset. The website should link to the latest release rather than committing generated binaries to the source repository.
 
-## Download and updates
+## Website
 
-The app is installable as a PWA from a supported browser using the browser's Install/Add to Home Screen action. The service worker caches the shell for offline access. The GitHub Actions workflows validate every push and provide the deployment contract for automatically deploying both frontend and backend from `main`.
-
-For a native Windows/macOS/Linux download, add a Tauri wrapper around the Next.js production build. The web/PWA version should remain the primary client so one deployment updates browser and mobile installs immediately.
+The website is a separate welcome/download surface. Deploy `website/` as a static site and point its download button at the latest GitHub Release.

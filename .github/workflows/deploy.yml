@@ -7,7 +7,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Build frontend
-        run: echo "Connect this step to Vercel, Render, Railway, or your host using repository secrets."
-      - name: Deployment contract
-        run: echo "Every push to main should deploy the Next.js web app and restart the FastAPI service."
+      - name: Deploy website
+        run: echo "Deploy the website folder to GitHub Pages or a static host."
+      - name: Publish app release
+        run: echo "Build app/launcher.py and attach app/dist/ReadBloom/ReadBloom.exe to a GitHub Release."
