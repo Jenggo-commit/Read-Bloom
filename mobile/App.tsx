@@ -1,7 +1,8 @@
 import { StatusBar } from 'expo-status-bar';
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
+import * as Application from 'expo-application';
 import * as DocumentPicker from 'expo-document-picker';
-import { Pressable, SafeAreaView, ScrollView, StyleSheet, Text, TextInput, View, ActivityIndicator } from 'react-native';
+import { Linking, Modal, Pressable, SafeAreaView, ScrollView, StyleSheet, Text, TextInput, View, ActivityIndicator } from 'react-native';
 import Pdf from 'react-native-pdf';
 
 type Book = { title: string; author: string; category: string; description: string; progress: number; color: string; favorite?: boolean; uri?: string };
@@ -18,6 +19,8 @@ export default function App() {
   const [screen, setScreen] = useState<'library' | 'favorites' | 'notes' | 'reader'>('library');
   const [selected, setSelected] = useState<Book | null>(null);
   const [importing, setImporting] = useState(false);
+  const [update, setUpdate] = useState<{ version: string; url: string; notes?: string } | null>(null);
+  const currentVersion = Application.nativeApplicationVersion || '0.2.2';
   const categories = ['All', ...Array.from(new Set(books.map(book => book.category)))];
   const visible = useMemo(() => books.filter(book => (screen !== 'favorites' || book.favorite) && (category === 'All' || book.category === category) && `${book.title} ${book.author}`.toLowerCase().includes(query.toLowerCase())), [books, category, query, screen]);
   const openBook = (book: Book) => { setSelected(book); setScreen('reader'); };
@@ -34,9 +37,23 @@ export default function App() {
       }
     } finally { setImporting(false); }
   };
+  useEffect(() => {
+    let active = true;
+    fetch('https://api.github.com/repos/Jenggo-commit/Read-Bloom/releases/latest', { headers: { Accept: 'application/vnd.github+json' } })
+      .then(response => response.ok ? response.json() : null)
+      .then(release => {
+        if (!active || !release?.tag_name) return;
+        const latest = release.tag_name.replace(/^v/, '');
+        const newer = latest.localeCompare(currentVersion, undefined, { numeric: true, sensitivity: 'base' }) > 0;
+        if (newer) setUpdate({ version: latest, url: 'https://github.com/Jenggo-commit/Read-Bloom/releases/latest', notes: release.name });
+      })
+      .catch(() => undefined);
+    return () => { active = false; };
+  }, [currentVersion]);
   if (screen === 'reader' && selected) return <Reader book={selected} back={() => setScreen('library')} />;
   return (
     <SafeAreaView style={styles.container}><StatusBar style="dark" />
+      <Modal visible={Boolean(update)} transparent animationType="fade" onRequestClose={() => setUpdate(null)}><View style={styles.modalBackdrop}><View style={styles.updateCard}><Text style={styles.eyebrow}>A NEW EDITION IS READY</Text><Text style={styles.updateTitle}>Read Bloom {update?.version}</Text><Text style={styles.updateText}>You are using {currentVersion}. Download the latest release to keep your reader up to date.</Text><Pressable style={styles.updateButton} onPress={() => update && Linking.openURL(update.url)}><Text style={styles.updateButtonText}>View update</Text></Pressable><Pressable style={styles.laterButton} onPress={() => setUpdate(null)}><Text style={styles.laterText}>Maybe later</Text></Pressable></View></View></Modal>
       <View style={styles.header}><View style={styles.headerCopy}><Text style={styles.eyebrow}>YOUR LIBRARY</Text><Text style={styles.heading}>Your reading room</Text><Text style={styles.subtitle}>A little space for your favorite stories.</Text></View><Pressable onPress={importPdf} style={styles.importButton}>{importing ? <ActivityIndicator color="#fff" /> : <Text style={styles.importText}>＋ Import</Text>}</Pressable></View>
       <View style={styles.search}><Text style={styles.searchIcon}>⌕</Text><TextInput value={query} onChangeText={setQuery} placeholder="Search books or authors" placeholderTextColor="#9b8f86" style={styles.searchInput} /></View>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filters}>{categories.map(item => <Pressable key={item} onPress={() => setCategory(item)} style={[styles.filter, category === item && styles.filterActive]}><Text style={[styles.filterText, category === item && styles.filterTextActive]}>{item}</Text></Pressable>)}</ScrollView>
@@ -65,4 +82,5 @@ const styles = StyleSheet.create({
   card: { backgroundColor: '#fffdfa', borderColor: '#e9dfd2', borderWidth: 1, borderRadius: 16, padding: 12, marginBottom: 14, flexDirection: 'row', shadowColor: '#5b4a2a', shadowOpacity: .08, shadowRadius: 10, shadowOffset: {width: 0, height: 4}, elevation: 2 }, cardPressed: { transform: [{scale: .98}] }, cover: { width: 92, height: 128, borderRadius: 10, padding: 10, justifyContent: 'flex-end' }, coverTitle: { color: '#29243c', fontFamily: 'serif', fontSize: 17, fontWeight: '700' }, cardBody: { flex: 1, paddingLeft: 14, justifyContent: 'center' }, bookTitle: { color: '#29243c', fontSize: 16, fontWeight: '700' }, author: { color: '#857a70', fontSize: 12, marginTop: 3 }, description: { color: '#857a70', fontSize: 12, lineHeight: 17, marginTop: 7 }, progressTrack: { height: 4, backgroundColor: '#f1ebe4', borderRadius: 2, marginTop: 10 }, progress: { height: 4, backgroundColor: '#b96556', borderRadius: 2 }, cardFooter: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 7 }, meta: { color: '#857a70', fontSize: 11 }, favorite: { color: '#b96556', fontSize: 22 },
   nav: { position: 'absolute', bottom: 0, left: 0, right: 0, height: 76, backgroundColor: '#f0e8dc', borderTopColor: '#e9dfd2', borderTopWidth: 1, flexDirection: 'row', justifyContent: 'space-around', paddingTop: 10 }, navItem: { alignItems: 'center', gap: 3 }, navIcon: { color: '#857a70', fontSize: 22 }, navLabel: { color: '#857a70', fontSize: 11 }, navActive: { color: '#b96556', fontWeight: '700' },
   readerTop: { flexDirection: 'row', justifyContent: 'space-between', padding: 18 }, back: { color: '#b96556', fontSize: 16, fontWeight: '700' }, pdf: { flex: 1, width: '100%', backgroundColor: '#eee9e1' }, reader: { padding: 30, alignItems: 'center' }, readerCategory: { color: '#b96556', letterSpacing: 2, fontSize: 11, fontWeight: '700' }, readerTitle: { color: '#29243c', fontFamily: 'serif', fontSize: 34, fontWeight: '700', textAlign: 'center', marginTop: 16 }, readerAuthor: { color: '#857a70', marginTop: 7 }, rule: { width: 48, height: 1, backgroundColor: '#b96556', marginVertical: 28 }, readerText: { color: '#4c4555', fontFamily: 'serif', fontSize: 18, lineHeight: 30, marginBottom: 24 },
+  modalBackdrop: { flex: 1, backgroundColor: 'rgba(41,36,60,.32)', justifyContent: 'center', padding: 24 }, updateCard: { backgroundColor: '#fffdfa', borderRadius: 18, borderColor: '#e9dfd2', borderWidth: 1, padding: 24 }, updateTitle: { color: '#29243c', fontFamily: 'serif', fontSize: 28, fontWeight: '700', marginTop: 8 }, updateText: { color: '#857a70', fontSize: 15, lineHeight: 22, marginTop: 10 }, updateButton: { backgroundColor: '#b96556', borderRadius: 10, alignItems: 'center', paddingVertical: 13, marginTop: 20 }, updateButtonText: { color: '#fff', fontWeight: '700' }, laterButton: { alignItems: 'center', paddingVertical: 12 }, laterText: { color: '#857a70', fontWeight: '600' },
 });
