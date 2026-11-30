@@ -74,8 +74,11 @@ class BookCard(QFrame):
         super().__init__(); self.setObjectName("BookCard"); self.setCursor(Qt.PointingHandCursor); self.setFixedWidth(238); self.setSizePolicy(QSizePolicy.Fixed,QSizePolicy.Fixed)
         self.shadow=QGraphicsDropShadowEffect(self); self.shadow.setBlurRadius(12); self.shadow.setOffset(0,5); self.shadow.setColor(Qt.black); self.setGraphicsEffect(self.shadow)
         layout = QVBoxLayout(self); layout.setContentsMargins(12, 12, 12, 14); layout.setSpacing(9)
-        cover = QLabel(book["title"]); cover.setObjectName("Cover"); cover.setWordWrap(True); cover.setAlignment(Qt.AlignBottom | Qt.AlignLeft); self.cover=cover
+        cover = QLabel(); cover.setObjectName("Cover"); cover.setWordWrap(True); cover.setAlignment(Qt.AlignBottom | Qt.AlignLeft); self.cover=cover
         cover.setStyleSheet(f"background:{book.get('color','#c9bdf2')}; color:#33295b;")
+        try:
+            pdf=fitz.open(book["source"]); pix=pdf[0].get_pixmap(matrix=fitz.Matrix(.45,.45),alpha=False); image=QImage(pix.samples,pix.width,pix.height,pix.stride,QImage.Format_RGB888).copy(); cover.setPixmap(QPixmap.fromImage(image).scaled(206,168,Qt.KeepAspectRatioByExpanding,Qt.SmoothTransformation)); cover.setAlignment(Qt.AlignCenter); pdf.close()
+        except Exception: cover.setText(book["title"])
         layout.addWidget(cover)
         title = QLabel(book["title"]); title.setStyleSheet("font-size:14px;font-weight:700;background:transparent;"); title.setWordWrap(True); layout.addWidget(title)
         meta = QLabel(f"{book['pages']} pages  ·  {book.get('progress', 0)}% read"); meta.setProperty("class", "Muted"); meta.setStyleSheet("color:#86868b;background:transparent;font-size:11px;"); layout.addWidget(meta)
@@ -141,7 +144,10 @@ class MainWindow(QMainWindow):
         while self.grid.count(): self.grid.takeAt(0).widget().deleteLater()
         if not self.books:
             empty=QLabel("Your library is waiting.\nImport a PDF to begin reading."); empty.setProperty("class","Muted"); empty.setAlignment(Qt.AlignCenter); self.grid.addWidget(empty,0,0,1,3); return
-        visible=[b for b in self.books if self.matches_section(b) and self.search_text in b["title"].lower()]
+        visible=[]; seen=set()
+        for b in self.books:
+            key=b["title"].lower().replace("-", " ").strip()
+            if key not in seen and self.matches_section(b) and self.search_text in b["title"].lower(): visible.append(b); seen.add(key)
         if not visible:
             empty=QLabel("Nothing here yet. Try another search or import a book."); empty.setProperty("class","Muted"); empty.setAlignment(Qt.AlignCenter); self.grid.addWidget(empty,0,0,1,3); return
         for i,book in enumerate(visible): self.grid.addWidget(BookCard(book,self.open_book,self.toggle_favorite,self.edit_note), i//3, i%3)
