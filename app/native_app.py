@@ -19,29 +19,29 @@ SAMPLE_NAME = "white-nights-fyodor-dostoevsky.pdf"
 APP_DATA.mkdir(parents=True, exist_ok=True)
 
 STYLE = """
-QMainWindow, QWidget { background: #faf7f1; color: #302b2b; font-family: "Avenir Next", "Segoe UI", sans-serif; }
+QMainWindow, QWidget { background: #eef7f1; color: #26342d; font-family: "Avenir Next", "Segoe UI", sans-serif; }
 QLabel { color: #1d1d1f; }
-#Sidebar { background: #f1eadf; border: 1px solid #e6dacb; border-radius: 18px; }
+#Sidebar { background: #ffffff; border: 1px solid #e8eee9; border-radius: 0px; }
 #Sidebar QLabel { color: #1d1d1f; }
 #Brand { font-size: 19px; font-weight: 700; padding: 8px 4px 26px; }
-#BrandMark { color: #d47763; }
+#BrandMark { color: #0b6b28; }
 .SideButton { text-align: left; border: 0; border-radius: 11px; padding: 12px; color: #81766f; background: transparent; font-size: 13px; }
-.SideButton:hover, .SideButton[active="true"] { color: #302b2b; background: #e6d8c9; }
+.SideButton:hover, .SideButton[active="true"] { color: #0b6b28; background: #eff8f1; }
 #MainTitle { font-family: "Baskerville", Georgia, serif; font-size: 34px; font-weight: 700; letter-spacing: -1.2px; }
-.Eyebrow { color: #b56455; font-size: 10px; font-weight: 700; letter-spacing: 1.8px; }
+.Eyebrow { color: #0b6b28; font-size: 10px; font-weight: 700; letter-spacing: 1.8px; }
 .Muted { color: #8d8178; }
-.Primary { color: white; background: #b56455; border: 0; border-radius: 22px; padding: 12px 18px; font-weight: 700; }
-.Primary:hover { background: #934d43; }
-#BookCard { background: #fffdf9; border: 1px solid #eadfd3; border-radius: 16px; }
-#BookCard:hover { background: #ffffff; border: 1px solid #d7a093; }
-#Cover { border-radius: 12px; min-height: 168px; padding: 16px; font-family: "Baskerville", Georgia, serif; font-size: 21px; font-weight: 700; }
+.Primary { color: white; background: #08752b; border: 0; border-radius: 7px; padding: 12px 18px; font-weight: 700; }
+.Primary:hover { background: #075d22; }
+#BookCard { background: transparent; border: 0; border-radius: 0; }
+#BookCard:hover { background: transparent; border: 0; }
+#Cover { border-radius: 0px; min-height: 190px; padding: 0px; font-family: "Baskerville", Georgia, serif; font-size: 21px; font-weight: 700; }
 .ToolbarButton { border: 1px solid #e1d5c8; border-radius: 9px; padding: 7px 11px; background: #fffdf9; color: #b56455; font-weight: 700; }
 .ToolbarButton:hover { background: #b56455; color: white; }
-QLineEdit { background: #fffdf9; border: 1px solid #e1d5c8; border-radius: 12px; padding: 10px 13px; color: #302b2b; selection-background-color: #e9c9bd; }
-QLineEdit:focus { border: 1px solid #d7a093; }
-.CardAction { border: 0; border-radius: 8px; padding: 6px 8px; background: #f2ebe2; color: #81766f; font-size: 11px; }
-.CardAction:hover { background: #f1dcd4; color: #a4574b; }
-#ReaderPage { background: #faf7f1; }
+QLineEdit { background: #ffffff; border: 1px solid #d7ded8; border-radius: 22px; padding: 10px 16px; color: #26342d; selection-background-color: #cce8d2; }
+QLineEdit:focus { border: 1px solid #72ae7f; }
+.CardAction { border: 0; border-radius: 8px; padding: 6px 8px; background: transparent; color: #6d7d73; font-size: 11px; }
+.CardAction:hover { background: #dcefe0; color: #0b6b28; }
+#ReaderPage { background: #eef7f1; }
 #ReaderCanvas { background: #eee4d8; border: 0; border-radius: 18px; }
 #PageFrame { background: #fffdf9; border: 1px solid #e5d8ca; border-radius: 4px; }
 QScrollBar:vertical { width: 8px; background: transparent; }
@@ -72,12 +72,12 @@ def sample_book():
 class BookCard(QFrame):
     def __init__(self, book, open_callback, favorite_callback, note_callback):
         super().__init__(); self.setObjectName("BookCard"); self.setCursor(Qt.PointingHandCursor); self.setFixedWidth(238); self.setSizePolicy(QSizePolicy.Fixed,QSizePolicy.Fixed)
-        self.shadow=QGraphicsDropShadowEffect(self); self.shadow.setBlurRadius(12); self.shadow.setOffset(0,5); self.shadow.setColor(Qt.black); self.setGraphicsEffect(self.shadow)
+        self.shadow=QGraphicsDropShadowEffect(self); self.shadow.setBlurRadius(0); self.shadow.setOffset(0,0); self.shadow.setColor(Qt.transparent); self.setGraphicsEffect(self.shadow)
         layout = QVBoxLayout(self); layout.setContentsMargins(12, 12, 12, 14); layout.setSpacing(9)
         cover = QLabel(); cover.setObjectName("Cover"); cover.setWordWrap(True); cover.setAlignment(Qt.AlignBottom | Qt.AlignLeft); self.cover=cover
-        cover.setStyleSheet(f"background:{book.get('color','#c9bdf2')}; color:#33295b;")
+        cover.setStyleSheet("background:#e5f1e8; color:#163d24;")
         try:
-            pdf=fitz.open(book["source"]); pix=pdf[0].get_pixmap(matrix=fitz.Matrix(.45,.45),alpha=False); image=QImage(pix.samples,pix.width,pix.height,pix.stride,QImage.Format_RGB888).copy(); cover.setPixmap(QPixmap.fromImage(image).scaled(206,168,Qt.KeepAspectRatioByExpanding,Qt.SmoothTransformation)); cover.setAlignment(Qt.AlignCenter); pdf.close()
+            pdf=fitz.open(book["source"]); pix=pdf[0].get_pixmap(matrix=fitz.Matrix(.45,.45),alpha=False); image=QImage(pix.samples,pix.width,pix.height,pix.stride,QImage.Format_RGB888).copy(); cover.setPixmap(QPixmap.fromImage(image).scaled(122,174,Qt.KeepAspectRatio,Qt.SmoothTransformation)); cover.setAlignment(Qt.AlignCenter); pdf.close()
         except Exception: cover.setText(book["title"])
         layout.addWidget(cover)
         title = QLabel(book["title"]); title.setStyleSheet("font-size:14px;font-weight:700;background:transparent;"); title.setWordWrap(True); layout.addWidget(title)
@@ -133,11 +133,11 @@ class MainWindow(QMainWindow):
         outer = QHBoxLayout(self.library_page); outer.setContentsMargins(22,22,22,22); outer.setSpacing(24)
         sidebar = QFrame(); sidebar.setObjectName("Sidebar"); sidebar.setFixedWidth(190); sl = QVBoxLayout(sidebar); sl.setContentsMargins(18,24,18,20)
         brand = QLabel('<span id="BrandMark">✦</span> Read Bloom'); brand.setObjectName("Brand"); sl.addWidget(brand)
-        for label,section in [("⌂  Library","library"),("☆  Favorites","favorites"),("⌁  Notes","notes")]:
+        for label,section in [("⌂  Home","library"),("▣  Library","library"),("♧  Community","library"),("ϟ  AI Integration","library"),("⚙  Settings","library"),("?  Help","library")]:
             b=QPushButton(label); b.setProperty("class","SideButton"); b.setProperty("active", section=="library"); b.clicked.connect(lambda checked=False,s=section:self.set_section(s)); sl.addWidget(b)
-        sl.addStretch(); tip=QLabel("Your books stay\non your device."); tip.setProperty("class","Muted"); sl.addWidget(tip); outer.addWidget(sidebar)
-        content = QWidget(); cl=QVBoxLayout(content); cl.setContentsMargins(20,12,20,12); cl.setSpacing(18)
-        top=QHBoxLayout(); labels=QVBoxLayout(); e=QLabel("LIBRARY"); e.setProperty("class","Eyebrow"); labels.addWidget(e); h=QLabel("Your reading room"); h.setObjectName("MainTitle"); labels.addWidget(h); top.addLayout(labels); top.addStretch(); self.search=QLineEdit(); self.search.setPlaceholderText("Search books"); self.search.setFixedWidth(220); self.search.textChanged.connect(self.set_search); top.addWidget(self.search); imp=QPushButton("Import PDF  +"); imp.setProperty("class","Primary"); imp.clicked.connect(self.import_pdf); top.addWidget(imp); cl.addLayout(top)
+        sl.addStretch(); profile=QLabel("●  Reader\n    Local library"); profile.setStyleSheet("background:#e9f6ec;border:1px solid #b8d6be;border-radius:18px;padding:10px;color:#0b6b28;"); sl.addWidget(profile); outer.addWidget(sidebar)
+        content = QWidget(); content.setStyleSheet("background:#eef7f1;"); cl=QVBoxLayout(content); cl.setContentsMargins(28,20,28,20); cl.setSpacing(18)
+        top=QHBoxLayout(); labels=QVBoxLayout(); e=QLabel("LIBRARY"); e.setProperty("class","Eyebrow"); labels.addWidget(e); h=QLabel(f"Library ({len(self.books)})"); h.setObjectName("MainTitle"); labels.addWidget(h); top.addLayout(labels); top.addStretch(); self.search=QLineEdit(); self.search.setPlaceholderText("Search"); self.search.setFixedWidth(360); self.search.textChanged.connect(self.set_search); top.addWidget(self.search); filter_button=QPushButton("☷  Filter"); filter_button.setProperty("class","ToolbarButton"); filter_button.clicked.connect(lambda:self.search.setFocus()); top.addWidget(filter_button); imp=QPushButton("Import PDF  +"); imp.setProperty("class","Primary"); imp.clicked.connect(self.import_pdf); top.addWidget(imp); cl.addLayout(top)
         self.continue_label=QLabel("CONTINUE READING"); self.continue_label.setProperty("class","Eyebrow"); cl.addWidget(self.continue_label)
         self.grid=QGridLayout(); self.grid.setSpacing(18); self.grid.setAlignment(Qt.AlignLeft|Qt.AlignTop); cl.addLayout(self.grid); cl.addStretch(); outer.addWidget(content,1); self.render_books()
     def render_books(self):
@@ -150,7 +150,7 @@ class MainWindow(QMainWindow):
             if key not in seen and self.matches_section(b) and self.search_text in b["title"].lower(): visible.append(b); seen.add(key)
         if not visible:
             empty=QLabel("Nothing here yet. Try another search or import a book."); empty.setProperty("class","Muted"); empty.setAlignment(Qt.AlignCenter); self.grid.addWidget(empty,0,0,1,3); return
-        for i,book in enumerate(visible): self.grid.addWidget(BookCard(book,self.open_book,self.toggle_favorite,self.edit_note), i//3, i%3)
+        for i,book in enumerate(visible): self.grid.addWidget(BookCard(book,self.open_book,self.toggle_favorite,self.edit_note), i//4, i%4)
     def matches_section(self, book):
         return self.section=="library" or (self.section=="favorites" and book.get("favorite")) or (self.section=="notes" and book.get("note"))
     def set_section(self, section): self.section=section; self.render_books()
