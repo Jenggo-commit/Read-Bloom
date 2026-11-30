@@ -27,3 +27,17 @@ Published `app/dist/ReadBloomNative.exe` as a GitHub Release asset. The website 
 
 --jeng
 
+## Mobile app
+
+The `mobile/` folder contains the Android and iOS Expo client.
+
+```powershell
+cd mobile
+npm install
+npx expo start
+npx eas build --profile preview --platform android
+npx eas build --profile production --platform ios
+```
+
+The preview Android profile produces an installable APK. The production iOS profile produces an App Store/TestFlight build and requires Apple Developer credentials. EAS login and an `EXPO_TOKEN` are required for cloud builds.
+

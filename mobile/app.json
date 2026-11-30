@@ -4,12 +4,15 @@
     "slug": "read-bloom",
     "version": "0.1.0",
     "orientation": "portrait",
+    "scheme": "readbloom",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "bundleIdentifier": "com.readbloom.reader"
     },
     "android": {
+      "package": "com.readbloom.reader",
       "adaptiveIcon": {
         "backgroundColor": "#E6F4FE",
         "foregroundImage": "./assets/android-icon-foreground.png",
