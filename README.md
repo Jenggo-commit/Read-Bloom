@@ -23,5 +23,7 @@ cd app
 python -m PyInstaller --noconfirm --onefile --windowed --name ReadBloomNative native_app.py
 ```
 
-Publish `app/dist/ReadBloomNative.exe` as a GitHub Release asset. The website should link to the latest release rather than committing generated binaries to the source repository.
+Published `app/dist/ReadBloomNative.exe` as a GitHub Release asset. The website should link to the latest release rather than committing generated binaries to the source repository.
+
+--jeng
 
