@@ -32,8 +32,8 @@ QLabel { color: #1d1d1f; }
 .Muted { color: #8d8178; }
 .Primary { color: white; background: #08752b; border: 0; border-radius: 7px; padding: 12px 18px; font-weight: 700; }
 .Primary:hover { background: #075d22; }
-#BookCard { background: transparent; border: 0; border-radius: 0; }
-#BookCard:hover { background: transparent; border: 0; }
+#BookCard { background: #ffffff; border: 1px solid #e7ece8; border-radius: 16px; }
+#BookCard:hover { background: #ffffff; border: 1px solid #b9d9c0; }
 #Cover { border-radius: 0px; min-height: 190px; padding: 0px; font-family: "Baskerville", Georgia, serif; font-size: 21px; font-weight: 700; }
 .ToolbarButton { border: 1px solid #e1d5c8; border-radius: 9px; padding: 7px 11px; background: #fffdf9; color: #b56455; font-weight: 700; }
 .ToolbarButton:hover { background: #b56455; color: white; }
@@ -67,22 +67,25 @@ def sample_book():
         text=page.get_text("text").strip(); paragraphs=[p.strip() for p in text.split("\n\n") if p.strip()]
         pages.append({"number":i+1,"paragraphs":paragraphs or ["This page contains visual content."]})
     pdf.close()
-    return {"id":"sample-white-nights","title":"White Nights","author":"Fyodor Dostoevsky","source":str(destination),"pages":len(pages),"progress":0,"pages_data":pages,"color":"#c9bdf2","sample":True}
+    return {"id":"sample-white-nights","title":"White Nights","author":"Fyodor Dostoevsky","source":str(destination),"pages":len(pages),"progress":0,"pages_data":pages,"color":"#c9bdf2","category":"Classic","description":"A tender, dreamlike story of loneliness, chance, and a few unforgettable summer nights.","sample":True}
 
 class BookCard(QFrame):
     def __init__(self, book, open_callback, favorite_callback, note_callback):
-        super().__init__(); self.setObjectName("BookCard"); self.setCursor(Qt.PointingHandCursor); self.setFixedWidth(238); self.setSizePolicy(QSizePolicy.Fixed,QSizePolicy.Fixed)
-        self.shadow=QGraphicsDropShadowEffect(self); self.shadow.setBlurRadius(0); self.shadow.setOffset(0,0); self.shadow.setColor(Qt.transparent); self.setGraphicsEffect(self.shadow)
-        layout = QVBoxLayout(self); layout.setContentsMargins(12, 12, 12, 14); layout.setSpacing(9)
-        cover = QLabel(); cover.setObjectName("Cover"); cover.setWordWrap(True); cover.setAlignment(Qt.AlignBottom | Qt.AlignLeft); self.cover=cover
-        cover.setStyleSheet("background:#e5f1e8; color:#163d24;")
+        super().__init__(); self.setObjectName("BookCard"); self.setCursor(Qt.PointingHandCursor); self.setMinimumWidth(390); self.setMinimumHeight(154); self.setSizePolicy(QSizePolicy.Expanding,QSizePolicy.Fixed)
+        self.shadow=QGraphicsDropShadowEffect(self); self.shadow.setBlurRadius(5); self.shadow.setOffset(0,2); self.shadow.setColor(Qt.black); self.setGraphicsEffect(self.shadow)
+        layout = QHBoxLayout(self); layout.setContentsMargins(12, 12, 16, 12); layout.setSpacing(16)
+        cover = QLabel(); cover.setObjectName("Cover"); cover.setWordWrap(True); cover.setAlignment(Qt.AlignCenter); cover.setFixedSize(98,130); self.cover=cover
+        cover.setStyleSheet("background:#e5f1e8; color:#163d24; border-radius:10px;")
         try:
-            pdf=fitz.open(book["source"]); pix=pdf[0].get_pixmap(matrix=fitz.Matrix(.45,.45),alpha=False); image=QImage(pix.samples,pix.width,pix.height,pix.stride,QImage.Format_RGB888).copy(); cover.setPixmap(QPixmap.fromImage(image).scaled(122,174,Qt.KeepAspectRatio,Qt.SmoothTransformation)); cover.setAlignment(Qt.AlignCenter); pdf.close()
+            pdf=fitz.open(book["source"]); pix=pdf[0].get_pixmap(matrix=fitz.Matrix(.45,.45),alpha=False); image=QImage(pix.samples,pix.width,pix.height,pix.stride,QImage.Format_RGB888).copy(); cover.setPixmap(QPixmap.fromImage(image).scaled(92,124,Qt.KeepAspectRatio,Qt.SmoothTransformation)); cover.setAlignment(Qt.AlignCenter); pdf.close()
         except Exception: cover.setText(book["title"])
         layout.addWidget(cover)
-        title = QLabel(book["title"]); title.setStyleSheet("font-size:14px;font-weight:700;background:transparent;"); title.setWordWrap(True); layout.addWidget(title)
-        meta = QLabel(f"{book['pages']} pages  ·  {book.get('progress', 0)}% read"); meta.setProperty("class", "Muted"); meta.setStyleSheet("color:#86868b;background:transparent;font-size:11px;"); layout.addWidget(meta)
-        actions=QHBoxLayout(); fav=QPushButton("★ Favorite" if book.get("favorite") else "☆ Favorite"); fav.setProperty("class","CardAction"); fav.clicked.connect(lambda: favorite_callback(book)); note=QPushButton("Note"); note.setProperty("class","CardAction"); note.clicked.connect(lambda: note_callback(book)); actions.addWidget(fav); actions.addWidget(note); actions.addStretch(); layout.addLayout(actions)
+        details=QVBoxLayout(); details.setSpacing(5)
+        title = QLabel(book["title"]); title.setStyleSheet("font-size:15px;font-weight:700;background:transparent;color:#17251d;"); title.setWordWrap(True); details.addWidget(title)
+        category=QLabel(book.get("category","Novel")); category.setStyleSheet("font-size:11px;color:#0b6b28;background:transparent;"); details.addWidget(category)
+        description=QLabel(book.get("description","A quiet place to return to a good story.")); description.setStyleSheet("font-size:11px;color:#7a847d;background:transparent;"); description.setWordWrap(True); details.addWidget(description,1)
+        meta = QLabel(f"{book['pages']} pages  ·  {book.get('progress', 0)}% read"); meta.setProperty("class", "Muted"); meta.setStyleSheet("color:#86868b;background:transparent;font-size:11px;"); details.addWidget(meta)
+        actions=QHBoxLayout(); fav=QPushButton("★ Favorite" if book.get("favorite") else "☆ Favorite"); fav.setProperty("class","CardAction"); fav.clicked.connect(lambda: favorite_callback(book)); note=QPushButton("Note"); note.setProperty("class","CardAction"); note.clicked.connect(lambda: note_callback(book)); actions.addWidget(fav); actions.addWidget(note); actions.addStretch(); details.addLayout(actions); layout.addLayout(details,1)
         self.mousePressEvent = lambda event: open_callback(book)
     def enterEvent(self, event):
         self.hover_anim=QPropertyAnimation(self.shadow,b"blurRadius",self); self.hover_anim.setDuration(180); self.hover_anim.setStartValue(12); self.hover_anim.setEndValue(25); self.hover_anim.setEasingCurve(QEasingCurve.OutCubic); self.hover_anim.start(); super().enterEvent(event)
@@ -155,7 +158,7 @@ class MainWindow(QMainWindow):
     def __init__(self):
         super().__init__(); self.setWindowTitle("Read Bloom"); self.resize(1180, 760); self.books = load_library(); self.seed_sample(); self.section="library"; self.search_text=""; self.stack = QStackedWidget(); self.setCentralWidget(self.stack)
         self.library_page = QWidget(); self.reader_page = ReaderPage(lambda: self.stack.setCurrentWidget(self.library_page)); self.stack.addWidget(self.library_page); self.stack.addWidget(self.reader_page)
-        self.build_library(); self.setStyleSheet(STYLE)
+        self.category_filter=""; self.build_library(); self.setStyleSheet(STYLE)
     def seed_sample(self):
         if not any(book.get("id")=="sample-white-nights" for book in self.books):
             self.books.insert(0, sample_book()); save_library(self.books)
@@ -167,7 +170,7 @@ class MainWindow(QMainWindow):
             b=SmoothSideButton(label); b.setProperty("active", section=="library"); b.clicked.connect(lambda checked=False,s=section:self.set_section(s)); sl.addWidget(b)
         sl.addStretch(); profile=QLabel("●  Reader\n    Local library"); profile.setStyleSheet("background:#e9f6ec;border:1px solid #b8d6be;border-radius:18px;padding:10px;color:#0b6b28;"); sl.addWidget(profile); outer.addWidget(sidebar)
         content = QWidget(); content.setStyleSheet("background:#eef7f1;"); cl=QVBoxLayout(content); cl.setContentsMargins(28,20,28,20); cl.setSpacing(18)
-        top=QHBoxLayout(); labels=QVBoxLayout(); e=QLabel("LIBRARY"); e.setProperty("class","Eyebrow"); labels.addWidget(e); h=QLabel(f"Library ({len(self.books)})"); h.setObjectName("MainTitle"); labels.addWidget(h); top.addLayout(labels); top.addStretch(); self.search=QLineEdit(); self.search.setPlaceholderText("Search"); self.search.setFixedWidth(360); self.search.textChanged.connect(self.set_search); top.addWidget(self.search); filter_button=QPushButton("☷  Filter"); filter_button.setProperty("class","ToolbarButton"); filter_button.clicked.connect(lambda:self.search.setFocus()); top.addWidget(filter_button); imp=QPushButton("Import PDF  +"); imp.setProperty("class","Primary"); imp.clicked.connect(self.import_pdf); top.addWidget(imp); cl.addLayout(top)
+        top=QHBoxLayout(); labels=QVBoxLayout(); e=QLabel("LIBRARY"); e.setProperty("class","Eyebrow"); labels.addWidget(e); h=QLabel(f"My books ({len(self.books)})"); h.setObjectName("MainTitle"); labels.addWidget(h); top.addLayout(labels); top.addStretch(); self.search=QLineEdit(); self.search.setPlaceholderText("Search"); self.search.setFixedWidth(360); self.search.textChanged.connect(self.set_search); top.addWidget(self.search); filter_button=QPushButton("All categories ⌄"); filter_button.setProperty("class","ToolbarButton"); filter_button.clicked.connect(self.cycle_category); self.filter_button=filter_button; top.addWidget(filter_button); imp=QPushButton("Import PDF  +"); imp.setProperty("class","Primary"); imp.clicked.connect(self.import_pdf); top.addWidget(imp); cl.addLayout(top)
         self.continue_label=QLabel("CONTINUE READING"); self.continue_label.setProperty("class","Eyebrow"); cl.addWidget(self.continue_label)
         self.grid=QGridLayout(); self.grid.setSpacing(18); self.grid.setAlignment(Qt.AlignLeft|Qt.AlignTop); cl.addLayout(self.grid); cl.addStretch(); outer.addWidget(content,1); self.render_books()
     def render_books(self):
@@ -177,12 +180,14 @@ class MainWindow(QMainWindow):
         visible=[]; seen=set()
         for b in self.books:
             key=b["title"].lower().replace("-", " ").strip()
-            if key not in seen and self.matches_section(b) and self.search_text in b["title"].lower(): visible.append(b); seen.add(key)
+            if key not in seen and self.matches_section(b) and self.search_text in b["title"].lower() and (not self.category_filter or b.get("category","Novel")==self.category_filter): visible.append(b); seen.add(key)
         if not visible:
             empty=QLabel("Nothing here yet. Try another search or import a book."); empty.setProperty("class","Muted"); empty.setAlignment(Qt.AlignCenter); self.grid.addWidget(empty,0,0,1,3); return
-        for i,book in enumerate(visible): self.grid.addWidget(BookCard(book,self.open_book,self.toggle_favorite,self.edit_note), i//4, i%4)
+        for i,book in enumerate(visible): self.grid.addWidget(BookCard(book,self.open_book,self.toggle_favorite,self.edit_note), i//2, i%2)
     def matches_section(self, book):
         return self.section=="library" or (self.section=="favorites" and book.get("favorite")) or (self.section=="notes" and book.get("note")) or (self.section=="highlights" and book.get("highlights"))
+    def cycle_category(self):
+        categories=["All categories"]+sorted({b.get("category","Novel") for b in self.books}); current=self.filter_button.text().replace("⌄","").strip(); next_category=categories[(categories.index(current)+1)%len(categories)] if current in categories else categories[0]; self.filter_button.setText(next_category+" ⌄"); self.category_filter="" if next_category=="All categories" else next_category; self.render_books()
     def set_section(self, section):
         if section=="settings": self.open_settings(); return
         self.section=section; self.render_books()
@@ -212,7 +217,7 @@ class MainWindow(QMainWindow):
             for i in range(len(pdf)):
                 text=pdf[i].get_text("text").strip(); paragraphs=[p.strip() for p in text.split("\n\n") if p.strip()]
                 pages.append({"number":i+1,"paragraphs":paragraphs or ["This page has no selectable text. OCR support is coming soon."]})
-            book={"title":Path(path).stem.replace("_"," ").title(),"source":path,"pages":len(pages),"progress":0,"pages_data":pages,"color":["#c9bdf2","#b7d0b9","#e7c68f","#d8c3b3"][len(self.books)%4]}
+            book={"title":Path(path).stem.replace("_"," ").title(),"source":path,"pages":len(pages),"progress":0,"pages_data":pages,"color":["#c9bdf2","#b7d0b9","#e7c68f","#d8c3b3"][len(self.books)%4],"category":"Imported","description":"A new addition to your personal reading room."}
             self.books.append(book); save_library(self.books); self.render_books(); self.open_book(book)
         except Exception as exc: QMessageBox.critical(self,"Could not open PDF",str(exc))
     def open_book(self, book): self.reader_page.open_book(book); self.stack.setCurrentWidget(self.reader_page)
