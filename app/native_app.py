@@ -62,12 +62,8 @@ def sample_book():
     sample_dir = APP_DATA / "samples"; sample_dir.mkdir(parents=True, exist_ok=True)
     destination = sample_dir / SAMPLE_NAME
     if not destination.exists() and bundled_sample_path().exists(): shutil.copy2(bundled_sample_path(), destination)
-    pdf = fitz.open(str(destination)); pages=[]
-    for i,page in enumerate(pdf):
-        text=page.get_text("text").strip(); paragraphs=[p.strip() for p in text.split("\n\n") if p.strip()]
-        pages.append({"number":i+1,"paragraphs":paragraphs or ["This page contains visual content."]})
-    pdf.close()
-    return {"id":"sample-white-nights","title":"White Nights","author":"Fyodor Dostoevsky","source":str(destination),"pages":len(pages),"progress":0,"pages_data":pages,"color":"#c9bdf2","category":"Classic","description":"A tender, dreamlike story of loneliness, chance, and a few unforgettable summer nights.","sample":True}
+    pdf = fitz.open(str(destination)); page_count=len(pdf); pdf.close()
+    return {"id":"sample-white-nights","title":"White Nights","author":"Fyodor Dostoevsky","source":str(destination),"pages":page_count,"progress":0,"color":"#c9bdf2","category":"Classic","description":"A tender, dreamlike story of loneliness, chance, and a few unforgettable summer nights.","sample":True}
 
 class BookCard(QFrame):
     def __init__(self, book, open_callback, favorite_callback, note_callback):
@@ -115,7 +111,7 @@ class ReaderPage(QWidget):
         self.title = QLabel(); self.title.setObjectName("MainTitle"); root.addWidget(self.title)
         self.author = QLabel(); self.author.setProperty("class", "Muted"); root.addWidget(self.author)
         tools=QHBoxLayout(); self.auto_button=QPushButton("▶  Auto-scroll"); self.auto_button.setProperty("class","ToolbarButton"); self.auto_button.clicked.connect(self.toggle_auto_scroll); tools.addWidget(self.auto_button); highlight=QPushButton("✦  Highlight page"); highlight.setProperty("class","ToolbarButton"); highlight.clicked.connect(self.highlight_current_page); tools.addWidget(highlight); bookmark=QPushButton("☆  Bookmark"); bookmark.setProperty("class","ToolbarButton"); bookmark.clicked.connect(self.bookmark_page); tools.addWidget(bookmark); tools.addStretch(); root.addLayout(tools)
-        self.canvas = QScrollArea(); self.canvas.setObjectName("ReaderCanvas"); self.canvas.setWidgetResizable(True); self.zoom=1.0; self.fit_zoom=1.0; self.dark_mode=False; self.current_source=None; self.current_book=None; self.auto_timer=QTimer(self); self.auto_timer.setInterval(45); self.auto_timer.timeout.connect(self.auto_scroll_step); self.page_column=QWidget(); self.page_layout=QVBoxLayout(self.page_column); self.page_layout.setContentsMargins(20,20,20,20); self.page_layout.setSpacing(20); self.page_layout.setAlignment(Qt.AlignHCenter); self.canvas.setWidget(self.page_column); root.addWidget(self.canvas, 1)
+        self.canvas = QScrollArea(); self.canvas.setObjectName("ReaderCanvas"); self.canvas.setWidgetResizable(True); self.zoom=1.0; self.fit_zoom=1.0; self.dark_mode=False; self.current_source=None; self.current_book=None; self.auto_timer=QTimer(self); self.auto_timer.setInterval(45); self.auto_timer.timeout.connect(self.auto_scroll_step); self.lazy_timer=QTimer(self); self.lazy_timer.setSingleShot(True); self.lazy_timer.timeout.connect(self.load_visible_pages); self.page_column=QWidget(); self.page_layout=QVBoxLayout(self.page_column); self.page_layout.setContentsMargins(20,20,20,20); self.page_layout.setSpacing(20); self.page_layout.setAlignment(Qt.AlignHCenter); self.canvas.setWidget(self.page_column); self.canvas.verticalScrollBar().valueChanged.connect(lambda _: self.lazy_timer.start(30)); root.addWidget(self.canvas, 1)
     def toggle_auto_scroll(self):
         if self.auto_timer.isActive(): self.auto_timer.stop(); self.auto_button.setText("▶  Auto-scroll")
         else: self.auto_timer.start(); self.auto_button.setText("Ⅱ  Pause scroll")
@@ -137,28 +133,39 @@ class ReaderPage(QWidget):
     def set_zoom(self, value):
         self.zoom=max(.6,min(2.4,value));
         if not self.current_source: return
-        pdf=fitz.open(self.current_source)
-        for label in self.page_column.findChildren(QLabel):
-            if hasattr(label,'_page_number'): self.render_label(pdf,label,label._page_number)
-        pdf.close()
+        self.build_page_placeholders(); self.load_visible_pages()
     def render_label(self,pdf,label,page_number):
-        page=pdf[page_number]; pix=page.get_pixmap(matrix=fitz.Matrix(1.15*self.zoom,1.15*self.zoom),alpha=False); image=QImage(pix.samples,pix.width,pix.height,pix.stride,QImage.Format_RGB888).copy(); rendered=QPixmap.fromImage(image); label.setPixmap(rendered); label.setFixedSize(rendered.size())
+        page=pdf[page_number]; pix=page.get_pixmap(matrix=fitz.Matrix(1.15*self.zoom,1.15*self.zoom),alpha=False); image=QImage(pix.samples,pix.width,pix.height,pix.stride,QImage.Format_RGB888).copy(); rendered=QPixmap.fromImage(image); label.setPixmap(rendered); label.setFixedSize(rendered.size()); label._loaded=True
+    def build_page_placeholders(self):
+        if not self.current_source: return
+        pdf=fitz.open(self.current_source)
+        while self.page_layout.count(): self.page_layout.takeAt(0).widget().deleteLater()
+        for number,page in enumerate(pdf):
+            label=QLabel(); label.setObjectName("PageFrame"); label.setAlignment(Qt.AlignCenter); label._page_number=number; label._loaded=False
+            rect=page.rect; label.setFixedSize(max(420,int(rect.width*1.15*self.zoom)),max(560,int(rect.height*1.15*self.zoom))); label.setText("Loading page…"); self.page_layout.addWidget(label,0,Qt.AlignHCenter)
+        pdf.close()
+    def load_visible_pages(self):
+        if not self.current_source: return
+        viewport=self.canvas.viewport().rect(); pdf=fitz.open(self.current_source)
+        for label in self.page_column.findChildren(QLabel):
+            if not hasattr(label,'_page_number'): continue
+            local=self.canvas.mapFrom(self.page_column,label.pos()); near=local.y() < viewport.bottom()+900 and local.y()+label.height() > viewport.top()-900
+            if near and not getattr(label,'_loaded',False): self.render_label(pdf,label,label._page_number)
+            elif not near and getattr(label,'_loaded',False): label.clear(); label.setText("Scroll to render"); label._loaded=False
+        pdf.close()
     def toggle_theme(self):
         self.dark_mode=not self.dark_mode; self.canvas.setStyleSheet("background:#202124;" if self.dark_mode else "background:#e8e8ed;")
     def open_book(self, book):
         self.current_book=book; self.title.setText(book["title"]); self.author.setText(f"{book['pages']} pages · Original page layout preserved"); self.page_label.setText(f"{book['pages']} pages"); self.current_source=book["source"]; self.fit_zoom=max(.75,min(1.25,((self.canvas.viewport().width()-80)/700)))
         while self.page_layout.count(): self.page_layout.takeAt(0).widget().deleteLater()
         try:
-            pdf=fitz.open(book["source"])
-            for number,page in enumerate(pdf):
-                label=QLabel(); label.setObjectName("PageFrame"); label.setAlignment(Qt.AlignCenter); label._page_number=number; self.render_label(pdf,label,number); self.page_layout.addWidget(label,0,Qt.AlignHCenter)
-            pdf.close()
+            self.build_page_placeholders(); self.load_visible_pages()
         except Exception as exc:
             error=QLabel(f"Could not render this PDF page-by-page:\n{exc}"); error.setWordWrap(True); self.page_layout.addWidget(error)
 
 class MainWindow(QMainWindow):
     def __init__(self):
-        super().__init__(); self.setWindowTitle("Read Bloom"); self.resize(1180, 760); self.books = load_library(); self.seed_sample(); self.section="library"; self.search_text=""; self.stack = QStackedWidget(); self.setCentralWidget(self.stack)
+        super().__init__(); self.setWindowTitle("Read Bloom"); self.resize(1180, 760); self.books = load_library(); self.seed_sample(); self.books=[{k:v for k,v in book.items() if k!="pages_data"} for book in self.books]; save_library(self.books); self.section="library"; self.search_text=""; self.stack = QStackedWidget(); self.setCentralWidget(self.stack)
         self.library_page = QWidget(); self.reader_page = ReaderPage(lambda: self.stack.setCurrentWidget(self.library_page)); self.stack.addWidget(self.library_page); self.stack.addWidget(self.reader_page)
         self.category_filter=""; self.build_library(); self.setStyleSheet(STYLE)
     def seed_sample(self):
