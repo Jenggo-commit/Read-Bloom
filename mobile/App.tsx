@@ -45,7 +45,7 @@ export default function App() {
         if (!active || !release?.tag_name) return;
         const latest = release.tag_name.replace(/^v/, '');
         const newer = latest.localeCompare(currentVersion, undefined, { numeric: true, sensitivity: 'base' }) > 0;
-        if (newer) setUpdate({ version: latest, url: 'https://github.com/Jenggo-commit/Read-Bloom/releases/latest', notes: release.name });
+        if (newer) setUpdate({ version: latest, url: 'https://github.com/Jenggo-commit/Read-Bloom/releases/latest/download/ReadBloom-Android.apk', notes: release.name });
       })
       .catch(() => undefined);
     return () => { active = false; };
