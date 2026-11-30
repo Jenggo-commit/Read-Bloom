@@ -10,7 +10,7 @@ from PySide6.QtGui import QAction, QFont, QIcon, QImage, QPixmap
 from PySide6.QtWidgets import (
     QApplication, QDialog, QFileDialog, QFrame, QGridLayout, QHBoxLayout,
     QLabel, QListWidget, QListWidgetItem, QMainWindow, QMessageBox, QPushButton,
-    QScrollArea, QSizePolicy, QStackedWidget, QTextBrowser, QVBoxLayout, QWidget, QGraphicsDropShadowEffect
+    QScrollArea, QSizePolicy, QStackedWidget, QTextBrowser, QVBoxLayout, QWidget, QGraphicsDropShadowEffect, QLineEdit, QTextEdit
 )
 
 APP_DATA = Path(os.environ.get("LOCALAPPDATA", Path.home())) / "Read Bloom"
@@ -37,6 +37,10 @@ QLabel { color: #1d1d1f; }
 #Cover { border-radius: 13px; min-height: 190px; padding: 16px; font-size: 21px; font-weight: 700; }
 .ToolbarButton { border: 1px solid #dedee3; border-radius: 9px; padding: 7px 11px; background: #ffffff; color: #6d56cf; font-weight: 700; }
 .ToolbarButton:hover { background: #6d56cf; color: white; }
+QLineEdit { background: #ffffff; border: 1px solid #dedee3; border-radius: 12px; padding: 10px 13px; color: #1d1d1f; selection-background-color: #c9bdf2; }
+QLineEdit:focus { border: 1px solid #9d8cff; }
+.CardAction { border: 0; border-radius: 8px; padding: 6px 8px; background: #f1f1f4; color: #6d6d73; font-size: 11px; }
+.CardAction:hover { background: #ece7ff; color: #6d56cf; }
 #ReaderPage { background: #f5f5f7; }
 #ReaderCanvas { background: #e8e8ed; border: 0; border-radius: 18px; }
 #PageFrame { background: #ffffff; border: 1px solid #dedee3; border-radius: 4px; }
@@ -66,7 +70,7 @@ def sample_book():
     return {"id":"sample-white-nights","title":"White Nights","author":"Fyodor Dostoevsky","source":str(destination),"pages":len(pages),"progress":0,"pages_data":pages,"color":"#c9bdf2","sample":True}
 
 class BookCard(QFrame):
-    def __init__(self, book, open_callback):
+    def __init__(self, book, open_callback, favorite_callback, note_callback):
         super().__init__(); self.setObjectName("BookCard"); self.setCursor(Qt.PointingHandCursor); self.setMinimumWidth(205)
         self.shadow=QGraphicsDropShadowEffect(self); self.shadow.setBlurRadius(12); self.shadow.setOffset(0,5); self.shadow.setColor(Qt.black); self.setGraphicsEffect(self.shadow)
         layout = QVBoxLayout(self); layout.setContentsMargins(12, 12, 12, 14); layout.setSpacing(9)
@@ -75,6 +79,7 @@ class BookCard(QFrame):
         layout.addWidget(cover)
         title = QLabel(book["title"]); title.setStyleSheet("font-size:15px;font-weight:700;"); layout.addWidget(title)
         meta = QLabel(f"{book['pages']} pages  ·  {book.get('progress', 0)}% read"); meta.setProperty("class", "Muted"); layout.addWidget(meta)
+        actions=QHBoxLayout(); fav=QPushButton("★ Favorite" if book.get("favorite") else "☆ Favorite"); fav.setProperty("class","CardAction"); fav.clicked.connect(lambda: favorite_callback(book)); note=QPushButton("Note"); note.setProperty("class","CardAction"); note.clicked.connect(lambda: note_callback(book)); actions.addWidget(fav); actions.addWidget(note); actions.addStretch(); layout.addLayout(actions)
         self.mousePressEvent = lambda event: open_callback(book)
     def enterEvent(self, event):
         self.hover_anim=QPropertyAnimation(self.shadow,b"blurRadius",self); self.hover_anim.setDuration(180); self.hover_anim.setStartValue(12); self.hover_anim.setEndValue(25); self.hover_anim.setEasingCurve(QEasingCurve.OutCubic); self.hover_anim.start(); super().enterEvent(event)
@@ -107,7 +112,7 @@ class ReaderPage(QWidget):
 
 class MainWindow(QMainWindow):
     def __init__(self):
-        super().__init__(); self.setWindowTitle("Read Bloom"); self.resize(1180, 760); self.books = load_library(); self.seed_sample(); self.stack = QStackedWidget(); self.setCentralWidget(self.stack)
+        super().__init__(); self.setWindowTitle("Read Bloom"); self.resize(1180, 760); self.books = load_library(); self.seed_sample(); self.section="library"; self.search_text=""; self.stack = QStackedWidget(); self.setCentralWidget(self.stack)
         self.library_page = QWidget(); self.reader_page = ReaderPage(lambda: self.stack.setCurrentWidget(self.library_page)); self.stack.addWidget(self.library_page); self.stack.addWidget(self.reader_page)
         self.build_library(); self.setStyleSheet(STYLE)
     def seed_sample(self):
@@ -117,17 +122,27 @@ class MainWindow(QMainWindow):
         outer = QHBoxLayout(self.library_page); outer.setContentsMargins(18,18,18,18); outer.setSpacing(22)
         sidebar = QFrame(); sidebar.setObjectName("Sidebar"); sidebar.setFixedWidth(190); sl = QVBoxLayout(sidebar); sl.setContentsMargins(18,24,18,20)
         brand = QLabel('<span id="BrandMark">✦</span> Read Bloom'); brand.setObjectName("Brand"); sl.addWidget(brand)
-        for label in ["⌂  Library", "☆  Favorites", "⌁  Notes"]:
-            b=QPushButton(label); b.setProperty("class","SideButton"); b.setProperty("active", label.startswith("⌂")); sl.addWidget(b)
+        for label,section in [("⌂  Library","library"),("☆  Favorites","favorites"),("⌁  Notes","notes")]:
+            b=QPushButton(label); b.setProperty("class","SideButton"); b.setProperty("active", section=="library"); b.clicked.connect(lambda checked=False,s=section:self.set_section(s)); sl.addWidget(b)
         sl.addStretch(); tip=QLabel("Your books stay\non your device."); tip.setProperty("class","Muted"); sl.addWidget(tip); outer.addWidget(sidebar)
         content = QWidget(); cl=QVBoxLayout(content); cl.setContentsMargins(18,18,18,18); cl.setSpacing(20)
-        top=QHBoxLayout(); labels=QVBoxLayout(); e=QLabel("YOUR READING ROOM"); e.setProperty("class","Eyebrow"); labels.addWidget(e); h=QLabel("Good to see you again."); h.setObjectName("MainTitle"); labels.addWidget(h); top.addLayout(labels); top.addStretch(); imp=QPushButton("Import PDF  +"); imp.setProperty("class","Primary"); imp.clicked.connect(self.import_pdf); top.addWidget(imp); cl.addLayout(top)
+        top=QHBoxLayout(); labels=QVBoxLayout(); e=QLabel("YOUR READING ROOM"); e.setProperty("class","Eyebrow"); labels.addWidget(e); h=QLabel("Good to see you again."); h.setObjectName("MainTitle"); labels.addWidget(h); top.addLayout(labels); top.addStretch(); self.search=QLineEdit(); self.search.setPlaceholderText("Search your library"); self.search.setFixedWidth(210); self.search.textChanged.connect(self.set_search); top.addWidget(self.search); imp=QPushButton("Import PDF  +"); imp.setProperty("class","Primary"); imp.clicked.connect(self.import_pdf); top.addWidget(imp); cl.addLayout(top)
         self.grid=QGridLayout(); self.grid.setSpacing(16); cl.addLayout(self.grid); cl.addStretch(); outer.addWidget(content,1); self.render_books()
     def render_books(self):
         while self.grid.count(): self.grid.takeAt(0).widget().deleteLater()
         if not self.books:
             empty=QLabel("Your library is waiting.\nImport a PDF to begin reading."); empty.setProperty("class","Muted"); empty.setAlignment(Qt.AlignCenter); self.grid.addWidget(empty,0,0,1,3); return
-        for i,book in enumerate(self.books): self.grid.addWidget(BookCard(book,self.open_book), i//3, i%3)
+        visible=[b for b in self.books if self.matches_section(b) and self.search_text in b["title"].lower()]
+        if not visible:
+            empty=QLabel("Nothing here yet. Try another search or import a book."); empty.setProperty("class","Muted"); empty.setAlignment(Qt.AlignCenter); self.grid.addWidget(empty,0,0,1,3); return
+        for i,book in enumerate(visible): self.grid.addWidget(BookCard(book,self.open_book,self.toggle_favorite,self.edit_note), i//3, i%3)
+    def matches_section(self, book):
+        return self.section=="library" or (self.section=="favorites" and book.get("favorite")) or (self.section=="notes" and book.get("note"))
+    def set_section(self, section): self.section=section; self.render_books()
+    def set_search(self, value): self.search_text=value.lower().strip(); self.render_books()
+    def toggle_favorite(self, book): book["favorite"]=not book.get("favorite",False); save_library(self.books); self.render_books()
+    def edit_note(self, book):
+        dialog=QDialog(self); dialog.setWindowTitle(f"Note for {book['title']}"); dialog.resize(460,260); layout=QVBoxLayout(dialog); edit=QTextEdit(); edit.setPlainText(book.get("note","")); edit.setPlaceholderText("Write a note about this book..."); layout.addWidget(edit); save=QPushButton("Save note"); save.setProperty("class","Primary"); save.clicked.connect(lambda:(book.__setitem__("note",edit.toPlainText().strip()),save_library(self.books),dialog.accept(),self.render_books())); layout.addWidget(save); dialog.exec()
     def import_pdf(self):
         path,_=QFileDialog.getOpenFileName(self,"Import a PDF",str(Path.home()),"PDF files (*.pdf)")
         if not path:return
