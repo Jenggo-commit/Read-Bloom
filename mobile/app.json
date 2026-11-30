@@ -2,7 +2,7 @@
   "expo": {
     "name": "Read Bloom",
     "slug": "read-bloom",
-    "version": "0.1.0",
+    "version": "0.2.2",
     "orientation": "portrait",
     "scheme": "readbloom",
     "icon": "./assets/icon.png",
@@ -23,6 +23,11 @@
     },
     "web": {
       "favicon": "./assets/favicon.png"
+    },
+    "extra": {
+      "eas": {
+        "projectId": "b4d0f1c3-3ce1-4b12-8fb8-1af78ce9f140"
+      }
     }
   }
 }
