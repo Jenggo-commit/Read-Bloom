@@ -93,11 +93,12 @@ class ReaderPage(QWidget):
         top = QHBoxLayout(); back = QPushButton("←  Library"); back.setProperty("class", "SideButton"); back.clicked.connect(back_callback); top.addWidget(back); top.addStretch(); self.page_label = QLabel(); self.page_label.setProperty("class", "Muted"); top.addWidget(self.page_label); minus=QPushButton("−"); plus=QPushButton("+"); minus.setProperty("class","ToolbarButton"); plus.setProperty("class","ToolbarButton"); minus.clicked.connect(lambda: self.set_zoom(self.zoom-.1)); plus.clicked.connect(lambda: self.set_zoom(self.zoom+.1)); top.addWidget(minus); top.addWidget(plus); root.addLayout(top)
         self.title = QLabel(); self.title.setObjectName("MainTitle"); root.addWidget(self.title)
         self.author = QLabel(); self.author.setProperty("class", "Muted"); root.addWidget(self.author)
-        self.canvas = QScrollArea(); self.canvas.setObjectName("ReaderCanvas"); self.canvas.setWidgetResizable(True); self.zoom=1.0; self.page_column=QWidget(); self.page_layout=QVBoxLayout(self.page_column); self.page_layout.setContentsMargins(30,30,30,30); self.page_layout.setSpacing(24); self.canvas.setWidget(self.page_column); root.addWidget(self.canvas, 1)
+        self.canvas = QScrollArea(); self.canvas.setObjectName("ReaderCanvas"); self.canvas.setWidgetResizable(True); self.zoom=1.0; self.page_column=QWidget(); self.page_layout=QVBoxLayout(self.page_column); self.page_layout.setContentsMargins(20,20,20,20); self.page_layout.setSpacing(20); self.page_layout.setAlignment(Qt.AlignHCenter); self.canvas.setWidget(self.page_column); root.addWidget(self.canvas, 1)
     def set_zoom(self, value):
         self.zoom=max(.6,min(1.8,value));
         for label in self.page_column.findChildren(QLabel):
-            if hasattr(label,'_source_pixmap'): label.setPixmap(label._source_pixmap.scaledToWidth(int(label._source_pixmap.width()*self.zoom),Qt.SmoothTransformation))
+            if hasattr(label,'_source_pixmap'):
+                pix=label._source_pixmap.scaledToWidth(int(label._source_pixmap.width()*self.zoom),Qt.SmoothTransformation); label.setPixmap(pix); label.setFixedSize(pix.size())
     def open_book(self, book):
         self.title.setText(book["title"]); self.author.setText(f"{book['pages']} pages · Original page layout preserved"); self.page_label.setText(f"{book['pages']} pages")
         while self.page_layout.count(): self.page_layout.takeAt(0).widget().deleteLater()
@@ -105,7 +106,7 @@ class ReaderPage(QWidget):
             pdf=fitz.open(book["source"])
             for number,page in enumerate(pdf):
                 pix=page.get_pixmap(matrix=fitz.Matrix(1.15,1.15),alpha=False)
-                image=QImage(pix.samples,pix.width,pix.height,pix.stride,QImage.Format_RGB888).copy(); label=QLabel(); label.setObjectName("PageFrame"); label.setAlignment(Qt.AlignCenter); label._source_pixmap=QPixmap.fromImage(image); label.setPixmap(label._source_pixmap.scaledToWidth(int(label._source_pixmap.width()*self.zoom),Qt.SmoothTransformation)); self.page_layout.addWidget(label)
+                image=QImage(pix.samples,pix.width,pix.height,pix.stride,QImage.Format_RGB888).copy(); label=QLabel(); label.setObjectName("PageFrame"); label.setAlignment(Qt.AlignCenter); label._source_pixmap=QPixmap.fromImage(image); rendered=label._source_pixmap.scaledToWidth(int(label._source_pixmap.width()*self.zoom),Qt.SmoothTransformation); label.setPixmap(rendered); label.setFixedSize(rendered.size()); self.page_layout.addWidget(label,0,Qt.AlignHCenter)
             pdf.close()
         except Exception as exc:
             error=QLabel(f"Could not render this PDF page-by-page:\n{exc}"); error.setWordWrap(True); self.page_layout.addWidget(error)
