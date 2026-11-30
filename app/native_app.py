@@ -5,7 +5,7 @@ import sys
 from pathlib import Path
 
 import fitz
-from PySide6.QtCore import Qt, QSize, QPropertyAnimation, QEasingCurve
+from PySide6.QtCore import Qt, QSize, QPropertyAnimation, QEasingCurve, QTimer, QVariantAnimation
 from PySide6.QtGui import QAction, QFont, QIcon, QImage, QPixmap
 from PySide6.QtWidgets import (
     QApplication, QDialog, QFileDialog, QFrame, QGridLayout, QHBoxLayout,
@@ -89,6 +89,17 @@ class BookCard(QFrame):
     def leaveEvent(self, event):
         self.hover_anim=QPropertyAnimation(self.shadow,b"blurRadius",self); self.hover_anim.setDuration(180); self.hover_anim.setStartValue(25); self.hover_anim.setEndValue(12); self.hover_anim.setEasingCurve(QEasingCurve.OutCubic); self.hover_anim.start(); super().leaveEvent(event)
 
+class SmoothSideButton(QPushButton):
+    def __init__(self, text):
+        super().__init__(text); self.setProperty("class","SideButton"); self._hover=0.0
+        self.anim=QVariantAnimation(self); self.anim.setDuration(180); self.anim.setEasingCurve(QEasingCurve.OutCubic); self.anim.valueChanged.connect(self.paint_hover)
+    def paint_hover(self, value):
+        self._hover=float(value); self.setStyleSheet(f"background:rgba(235,247,238,{self._hover}); color:#0b6b28;")
+    def enterEvent(self, event): self.anim.stop(); self.anim.setStartValue(self._hover); self.anim.setEndValue(1.0); self.anim.start(); super().enterEvent(event)
+    def leaveEvent(self, event):
+        if not self.property("active"): self.anim.stop(); self.anim.setStartValue(self._hover); self.anim.setEndValue(0.0); self.anim.start()
+        super().leaveEvent(event)
+
 class ReaderPage(QWidget):
     def __init__(self, back_callback):
         super().__init__(); self.setObjectName("ReaderPage"); self.back = back_callback
@@ -98,7 +109,26 @@ class ReaderPage(QWidget):
         fit.clicked.connect(lambda:self.set_zoom(self.fit_zoom)); reset.clicked.connect(lambda:self.set_zoom(1.0)); minus.clicked.connect(lambda: self.set_zoom(self.zoom-.1)); plus.clicked.connect(lambda: self.set_zoom(self.zoom+.1)); theme.clicked.connect(self.toggle_theme); root.addLayout(top)
         self.title = QLabel(); self.title.setObjectName("MainTitle"); root.addWidget(self.title)
         self.author = QLabel(); self.author.setProperty("class", "Muted"); root.addWidget(self.author)
-        self.canvas = QScrollArea(); self.canvas.setObjectName("ReaderCanvas"); self.canvas.setWidgetResizable(True); self.zoom=1.0; self.fit_zoom=1.0; self.dark_mode=False; self.current_source=None; self.page_column=QWidget(); self.page_layout=QVBoxLayout(self.page_column); self.page_layout.setContentsMargins(20,20,20,20); self.page_layout.setSpacing(20); self.page_layout.setAlignment(Qt.AlignHCenter); self.canvas.setWidget(self.page_column); root.addWidget(self.canvas, 1)
+        tools=QHBoxLayout(); self.auto_button=QPushButton("▶  Auto-scroll"); self.auto_button.setProperty("class","ToolbarButton"); self.auto_button.clicked.connect(self.toggle_auto_scroll); tools.addWidget(self.auto_button); highlight=QPushButton("✦  Highlight page"); highlight.setProperty("class","ToolbarButton"); highlight.clicked.connect(self.highlight_current_page); tools.addWidget(highlight); bookmark=QPushButton("☆  Bookmark"); bookmark.setProperty("class","ToolbarButton"); bookmark.clicked.connect(self.bookmark_page); tools.addWidget(bookmark); tools.addStretch(); root.addLayout(tools)
+        self.canvas = QScrollArea(); self.canvas.setObjectName("ReaderCanvas"); self.canvas.setWidgetResizable(True); self.zoom=1.0; self.fit_zoom=1.0; self.dark_mode=False; self.current_source=None; self.current_book=None; self.auto_timer=QTimer(self); self.auto_timer.setInterval(45); self.auto_timer.timeout.connect(self.auto_scroll_step); self.page_column=QWidget(); self.page_layout=QVBoxLayout(self.page_column); self.page_layout.setContentsMargins(20,20,20,20); self.page_layout.setSpacing(20); self.page_layout.setAlignment(Qt.AlignHCenter); self.canvas.setWidget(self.page_column); root.addWidget(self.canvas, 1)
+    def toggle_auto_scroll(self):
+        if self.auto_timer.isActive(): self.auto_timer.stop(); self.auto_button.setText("▶  Auto-scroll")
+        else: self.auto_timer.start(); self.auto_button.setText("Ⅱ  Pause scroll")
+    def auto_scroll_step(self):
+        bar=self.canvas.verticalScrollBar(); bar.setValue(min(bar.maximum(),bar.value()+1))
+        if bar.value() >= bar.maximum(): self.auto_timer.stop(); self.auto_button.setText("▶  Auto-scroll")
+    def current_page_number(self):
+        center=self.canvas.viewport().rect().center(); point=self.canvas.mapTo(self.page_column,center); nearest=1
+        for label in self.page_column.findChildren(QLabel):
+            if hasattr(label,'_page_number') and label.geometry().top() <= point.y(): nearest=label._page_number+1
+        return nearest
+    def highlight_current_page(self):
+        if self.current_book:
+            pages=self.current_book.setdefault("highlights",[]); number=self.current_page_number()
+            if number not in pages: pages.append(number)
+            self.title.setToolTip(f"Highlighted page {number}")
+    def bookmark_page(self):
+        if self.current_book: self.current_book["bookmark"]=self.current_page_number(); self.title.setToolTip(f"Bookmarked page {self.current_book['bookmark']}")
     def set_zoom(self, value):
         self.zoom=max(.6,min(2.4,value));
         if not self.current_source: return
@@ -111,7 +141,7 @@ class ReaderPage(QWidget):
     def toggle_theme(self):
         self.dark_mode=not self.dark_mode; self.canvas.setStyleSheet("background:#202124;" if self.dark_mode else "background:#e8e8ed;")
     def open_book(self, book):
-        self.title.setText(book["title"]); self.author.setText(f"{book['pages']} pages · Original page layout preserved"); self.page_label.setText(f"{book['pages']} pages"); self.current_source=book["source"]; self.fit_zoom=max(.75,min(1.25,((self.canvas.viewport().width()-80)/700)))
+        self.current_book=book; self.title.setText(book["title"]); self.author.setText(f"{book['pages']} pages · Original page layout preserved"); self.page_label.setText(f"{book['pages']} pages"); self.current_source=book["source"]; self.fit_zoom=max(.75,min(1.25,((self.canvas.viewport().width()-80)/700)))
         while self.page_layout.count(): self.page_layout.takeAt(0).widget().deleteLater()
         try:
             pdf=fitz.open(book["source"])
@@ -133,8 +163,8 @@ class MainWindow(QMainWindow):
         outer = QHBoxLayout(self.library_page); outer.setContentsMargins(22,22,22,22); outer.setSpacing(24)
         sidebar = QFrame(); sidebar.setObjectName("Sidebar"); sidebar.setFixedWidth(190); sl = QVBoxLayout(sidebar); sl.setContentsMargins(18,24,18,20)
         brand = QLabel('<span id="BrandMark">✦</span> Read Bloom'); brand.setObjectName("Brand"); sl.addWidget(brand)
-        for label,section in [("⌂  Home","library"),("▣  Library","library"),("♧  Community","library"),("ϟ  AI Integration","library"),("⚙  Settings","library"),("?  Help","library")]:
-            b=QPushButton(label); b.setProperty("class","SideButton"); b.setProperty("active", section=="library"); b.clicked.connect(lambda checked=False,s=section:self.set_section(s)); sl.addWidget(b)
+        for label,section in [("⌂  Home","library"),("▣  Library","library"),("☆  Favorites","favorites"),("✎  Notes","notes"),("✦  Highlights","highlights"),("⚙  Settings","settings")]:
+            b=SmoothSideButton(label); b.setProperty("active", section=="library"); b.clicked.connect(lambda checked=False,s=section:self.set_section(s)); sl.addWidget(b)
         sl.addStretch(); profile=QLabel("●  Reader\n    Local library"); profile.setStyleSheet("background:#e9f6ec;border:1px solid #b8d6be;border-radius:18px;padding:10px;color:#0b6b28;"); sl.addWidget(profile); outer.addWidget(sidebar)
         content = QWidget(); content.setStyleSheet("background:#eef7f1;"); cl=QVBoxLayout(content); cl.setContentsMargins(28,20,28,20); cl.setSpacing(18)
         top=QHBoxLayout(); labels=QVBoxLayout(); e=QLabel("LIBRARY"); e.setProperty("class","Eyebrow"); labels.addWidget(e); h=QLabel(f"Library ({len(self.books)})"); h.setObjectName("MainTitle"); labels.addWidget(h); top.addLayout(labels); top.addStretch(); self.search=QLineEdit(); self.search.setPlaceholderText("Search"); self.search.setFixedWidth(360); self.search.textChanged.connect(self.set_search); top.addWidget(self.search); filter_button=QPushButton("☷  Filter"); filter_button.setProperty("class","ToolbarButton"); filter_button.clicked.connect(lambda:self.search.setFocus()); top.addWidget(filter_button); imp=QPushButton("Import PDF  +"); imp.setProperty("class","Primary"); imp.clicked.connect(self.import_pdf); top.addWidget(imp); cl.addLayout(top)
@@ -152,8 +182,24 @@ class MainWindow(QMainWindow):
             empty=QLabel("Nothing here yet. Try another search or import a book."); empty.setProperty("class","Muted"); empty.setAlignment(Qt.AlignCenter); self.grid.addWidget(empty,0,0,1,3); return
         for i,book in enumerate(visible): self.grid.addWidget(BookCard(book,self.open_book,self.toggle_favorite,self.edit_note), i//4, i%4)
     def matches_section(self, book):
-        return self.section=="library" or (self.section=="favorites" and book.get("favorite")) or (self.section=="notes" and book.get("note"))
-    def set_section(self, section): self.section=section; self.render_books()
+        return self.section=="library" or (self.section=="favorites" and book.get("favorite")) or (self.section=="notes" and book.get("note")) or (self.section=="highlights" and book.get("highlights"))
+    def set_section(self, section):
+        if section=="settings": self.open_settings(); return
+        self.section=section; self.render_books()
+        for button in self.library_page.findChildren(QPushButton):
+            if button.property("class")=="SideButton": button.setProperty("active", self.section_label(button.text())==section); button.style().unpolish(button); button.style().polish(button)
+    def section_label(self, text):
+        if "Favorite" in text: return "favorites"
+        if "Note" in text: return "notes"
+        if "Highlight" in text: return "highlights"
+        return "library"
+    def open_settings(self):
+        dialog=QDialog(self); dialog.setWindowTitle("Read Bloom Settings"); dialog.resize(430,300); layout=QVBoxLayout(dialog)
+        heading=QLabel("Reading preferences"); heading.setObjectName("MainTitle"); layout.addWidget(heading)
+        info=QLabel("Choose how your books feel while you read."); info.setProperty("class","Muted"); layout.addWidget(info)
+        for label in ("Keep books on this device", "Use smooth page rendering", "Remember reading position"):
+            check=QPushButton("✓  "+label); check.setCheckable(True); check.setChecked(True); check.setProperty("class","ToolbarButton"); layout.addWidget(check)
+        close=QPushButton("Done"); close.setProperty("class","Primary"); close.clicked.connect(dialog.accept); layout.addWidget(close); dialog.exec()
     def set_search(self, value): self.search_text=value.lower().strip(); self.render_books()
     def toggle_favorite(self, book): book["favorite"]=not book.get("favorite",False); save_library(self.books); self.render_books()
     def edit_note(self, book):
