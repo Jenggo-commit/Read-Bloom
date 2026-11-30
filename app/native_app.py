@@ -2,10 +2,14 @@ import json
 import os
 import shutil
 import sys
+import subprocess
+import tempfile
+import urllib.request
+import urllib.error
 from pathlib import Path
 
 import fitz
-from PySide6.QtCore import Qt, QSize, QPropertyAnimation, QEasingCurve, QTimer, QVariantAnimation
+from PySide6.QtCore import Qt, QSize, QPropertyAnimation, QEasingCurve, QTimer, QVariantAnimation, QThread, Signal
 from PySide6.QtGui import QAction, QFont, QIcon, QImage, QPixmap
 from PySide6.QtWidgets import (
     QApplication, QDialog, QFileDialog, QFrame, QGridLayout, QHBoxLayout,
@@ -17,6 +21,10 @@ APP_DATA = Path(os.environ.get("LOCALAPPDATA", Path.home())) / "Read Bloom"
 LIBRARY_FILE = APP_DATA / "library.json"
 SAMPLE_NAME = "white-nights-fyodor-dostoevsky.pdf"
 APP_DATA.mkdir(parents=True, exist_ok=True)
+APP_VERSION = "0.2.0"
+RELEASE_API = "https://api.github.com/repos/Jenggo-commit/Read-Bloom/releases/latest"
+def version_tuple(value):
+    return tuple(int(part) if part.isdigit() else 0 for part in value.lstrip("v").split(".")[:3])
 
 STYLE = """
 QMainWindow, QWidget { background: #f8f4ee; color: #29243c; font-family: "Avenir Next", "Segoe UI", sans-serif; }
@@ -101,6 +109,26 @@ class SmoothSideButton(QPushButton):
         if not self.property("active"): self.anim.stop(); self.anim.setStartValue(self._hover); self.anim.setEndValue(0.0); self.anim.start()
         super().leaveEvent(event)
 
+class UpdateWorker(QThread):
+    result = Signal(object)
+    def __init__(self, download=False, asset_url="", target=None):
+        super().__init__(); self.download=download; self.asset_url=asset_url; self.target=target
+    def run(self):
+        try:
+            if not self.download:
+                request=urllib.request.Request(RELEASE_API,headers={"User-Agent":"Read-Bloom-Updater"})
+                with urllib.request.urlopen(request,timeout=8) as response: data=json.loads(response.read().decode("utf-8"))
+                latest=data.get("tag_name","").lstrip("v")
+                self.result.emit({"available":bool(latest and version_tuple(latest)>version_tuple(APP_VERSION)),"version":latest,"url":next((a.get("browser_download_url") for a in data.get("assets",[]) if a.get("name")=="ReadBloomNative.exe"),"")})
+            else:
+                with urllib.request.urlopen(self.asset_url,timeout=30) as response, open(self.target,"wb") as output:
+                    while True:
+                        block=response.read(1024*1024)
+                        if not block: break
+                        output.write(block)
+                self.result.emit({"downloaded":True,"target":str(self.target)})
+        except Exception as exc: self.result.emit({"error":str(exc)})
+
 class ReaderPage(QWidget):
     def __init__(self, back_callback):
         super().__init__(); self.setObjectName("ReaderPage"); self.back = back_callback
@@ -167,7 +195,7 @@ class MainWindow(QMainWindow):
     def __init__(self):
         super().__init__(); self.setWindowTitle("Read Bloom"); self.resize(1180, 760); self.books = load_library(); self.seed_sample(); self.books=[{k:v for k,v in book.items() if k!="pages_data"} for book in self.books]; save_library(self.books); self.section="library"; self.search_text=""; self.stack = QStackedWidget(); self.setCentralWidget(self.stack)
         self.library_page = QWidget(); self.reader_page = ReaderPage(lambda: self.stack.setCurrentWidget(self.library_page)); self.stack.addWidget(self.library_page); self.stack.addWidget(self.reader_page)
-        self.category_filter=""; self.build_library(); self.setStyleSheet(STYLE)
+        self.category_filter=""; self.build_library(); self.setStyleSheet(STYLE); QTimer.singleShot(1400,self.check_for_updates)
     def seed_sample(self):
         if not any(book.get("id")=="sample-white-nights" for book in self.books):
             self.books.insert(0, sample_book()); save_library(self.books)
@@ -214,7 +242,29 @@ class MainWindow(QMainWindow):
         info=QLabel("Choose how your books feel while you read."); info.setProperty("class","Muted"); layout.addWidget(info)
         for label in ("Keep books on this device", "Use smooth page rendering", "Remember reading position"):
             check=QPushButton("✓  "+label); check.setCheckable(True); check.setChecked(True); check.setProperty("class","ToolbarButton"); layout.addWidget(check)
+        update=QPushButton(f"Check for updates  ·  v{APP_VERSION}"); update.setProperty("class","ToolbarButton"); update.clicked.connect(self.check_for_updates); layout.addWidget(update)
         close=QPushButton("Done"); close.setProperty("class","Primary"); close.clicked.connect(dialog.accept); layout.addWidget(close); dialog.exec()
+    def check_for_updates(self):
+        self.update_worker=UpdateWorker(); self.update_worker.result.connect(self.handle_update_check); self.update_worker.start()
+    def handle_update_check(self, result):
+        if result.get("error"): return
+        if not result.get("available"):
+            return
+        if not result.get("url"):
+            QMessageBox.information(self,"Update unavailable",f"Read Bloom v{result['version']} is available, but no Windows asset was found yet."); return
+        answer=QMessageBox.question(self,"Update available",f"Read Bloom v{result['version']} is ready. Download and restart now?\n\nYour local books, notes, and settings will stay on this device.",QMessageBox.Yes|QMessageBox.No)
+        if answer==QMessageBox.Yes:
+            self.update_download=UpdateWorker(True,result["url"],Path(tempfile.gettempdir())/"ReadBloomNative.new.exe"); self.update_download.result.connect(self.finish_update); self.update_download.start()
+    def finish_update(self, result):
+        if result.get("error"):
+            QMessageBox.warning(self,"Update failed",result["error"]); return
+        if not result.get("downloaded"): return
+        executable=Path(sys.executable)
+        if not getattr(sys,"frozen",False):
+            QMessageBox.information(self,"Update downloaded","The update was downloaded. It will apply when running the packaged .exe."); return
+        script=Path(tempfile.gettempdir())/"read_bloom_update.cmd"
+        script.write_text(f'@echo off\r\ntimeout /t 2 /nobreak >nul\r\nmove /y "{result["target"]}" "{executable}"\r\nstart "" "{executable}"\r\ndel "%~f0"\r\n',encoding="utf-8")
+        subprocess.Popen(["cmd","/c",str(script)],creationflags=getattr(subprocess,"CREATE_NO_WINDOW",0)); QApplication.quit()
     def set_search(self, value): self.search_text=value.lower().strip(); self.render_books()
     def toggle_favorite(self, book): book["favorite"]=not book.get("favorite",False); save_library(self.books); self.render_books()
     def edit_note(self, book):

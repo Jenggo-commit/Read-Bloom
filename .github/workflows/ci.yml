@@ -6,8 +6,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
-        with: { python-version: '3.12' }
-      - run: pip install -r app/requirements.txt
-      - run: python -m py_compile app/app.py
-      - name: Validate website
-        run: test -f website/index.html && test -f website/landing.css
+        with:
+          python-version: '3.12'
+      - name: Install dependencies
+        run: pip install PySide6 PyMuPDF
+      - name: Compile native app
+        run: python -m py_compile app/native_app.py
