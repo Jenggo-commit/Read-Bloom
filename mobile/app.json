@@ -2,7 +2,7 @@
   "expo": {
     "name": "Read Bloom",
     "slug": "read-bloom",
-    "version": "0.2.2",
+    "version": "0.2.5",
     "orientation": "portrait",
     "scheme": "readbloom",
     "icon": "./assets/icon.png",
