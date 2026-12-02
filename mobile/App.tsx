@@ -3,7 +3,8 @@ import React, { useEffect, useMemo, useState } from 'react';
 import * as Application from 'expo-application';
 import * as DocumentPicker from 'expo-document-picker';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { Linking, Modal, Pressable, SafeAreaView, ScrollView, StyleSheet, Text, TextInput, View, ActivityIndicator } from 'react-native';
+import { Linking, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View, ActivityIndicator } from 'react-native';
+import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import Pdf from 'react-native-pdf';
 
 type Book = { title: string; author: string; category: string; description: string; progress: number; color: string; favorite?: boolean; uri?: string };
@@ -64,14 +65,14 @@ export default function App() {
   }, [currentVersion]);
   if (screen === 'reader' && selected) return <Reader book={selected} back={() => setScreen('library')} />;
   return (
-    <SafeAreaView style={styles.container}><StatusBar style="dark" />
+    <SafeAreaProvider><SafeAreaView style={styles.container} edges={['top', 'left', 'right']}><StatusBar style="dark" />
       <Modal visible={Boolean(update)} transparent animationType="fade" onRequestClose={() => setUpdate(null)}><View style={styles.modalBackdrop}><View style={styles.updateCard}><Text style={styles.eyebrow}>A NEW EDITION IS READY</Text><Text style={styles.updateTitle}>Read Bloom {update?.version}</Text><Text style={styles.updateText}>You are using {currentVersion}. Download the latest release to keep your reader up to date.</Text><Pressable style={styles.updateButton} onPress={() => update && Linking.openURL(update.url)}><Text style={styles.updateButtonText}>View update</Text></Pressable><Pressable style={styles.laterButton} onPress={() => setUpdate(null)}><Text style={styles.laterText}>Maybe later</Text></Pressable></View></View></Modal>
       <View style={styles.header}><View style={styles.headerCopy}><Text style={styles.eyebrow}>YOUR LIBRARY</Text><Text style={styles.heading}>Your reading room</Text><Text style={styles.subtitle}>A little space for your favorite stories.</Text></View><Pressable onPress={importPdf} style={styles.importButton}>{importing ? <ActivityIndicator color="#fff" /> : <Text style={styles.importText}>＋ Import</Text>}</Pressable></View>
       <View style={styles.search}><Text style={styles.searchIcon}>⌕</Text><TextInput value={query} onChangeText={setQuery} placeholder="Search books or authors" placeholderTextColor="#9b8f86" style={styles.searchInput} /></View>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filters}>{categories.map(item => <Pressable key={item} onPress={() => setCategory(item)} style={[styles.filter, category === item && styles.filterActive]}><Text style={[styles.filterText, category === item && styles.filterTextActive]}>{item}</Text></Pressable>)}</ScrollView>
       <ScrollView contentContainerStyle={styles.content}><Text style={styles.sectionTitle}>{screen === 'favorites' ? 'Favorites' : screen === 'notes' ? 'Books with notes' : 'Continue reading'}</Text>{visible.map(book => <BookCard key={book.title} book={book} onOpen={() => openBook(book)} onFavorite={() => setBooks(current => current.map(item => item.title === book.title ? {...item, favorite: !item.favorite} : item))} />)}{visible.length === 0 && <Text style={styles.empty}>Nothing here yet. Import a book or try another filter.</Text>}</ScrollView>
       <View style={styles.nav}>{[['library','⌂','Library'],['favorites','☆','Favorites'],['notes','✎','Notes']].map(([key, icon, label]) => <Pressable key={key} onPress={() => setScreen(key as any)} style={styles.navItem}><Text style={[styles.navIcon, screen === key && styles.navActive]}>{icon}</Text><Text style={[styles.navLabel, screen === key && styles.navActive]}>{label}</Text></Pressable>)}</View>
-    </SafeAreaView>
+    </SafeAreaView></SafeAreaProvider>
   );
 }
 
