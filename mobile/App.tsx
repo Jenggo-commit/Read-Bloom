@@ -2,6 +2,7 @@ import { StatusBar } from 'expo-status-bar';
 import React, { useEffect, useMemo, useState } from 'react';
 import * as Application from 'expo-application';
 import * as DocumentPicker from 'expo-document-picker';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Linking, Modal, Pressable, SafeAreaView, ScrollView, StyleSheet, Text, TextInput, View, ActivityIndicator } from 'react-native';
 import Pdf from 'react-native-pdf';
 
@@ -11,9 +12,11 @@ const starterBooks: Book[] = [
   { title: 'The Quiet Hours', author: 'Read Bloom Library', category: 'Literary', description: 'A calm place for stories you want to return to slowly.', progress: 68, color: '#d9c6b4' },
   { title: 'Field Notes', author: 'Read Bloom Library', category: 'Essays', description: 'Small observations collected for curious readers.', progress: 24, color: '#b7d0b9' },
 ];
+const LIBRARY_KEY = '@read-bloom/library';
 
 export default function App() {
   const [books, setBooks] = useState(starterBooks);
+  const [libraryReady, setLibraryReady] = useState(false);
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState('All');
   const [screen, setScreen] = useState<'library' | 'favorites' | 'notes' | 'reader'>('library');
@@ -21,6 +24,15 @@ export default function App() {
   const [importing, setImporting] = useState(false);
   const [update, setUpdate] = useState<{ version: string; url: string; notes?: string } | null>(null);
   const currentVersion = Application.nativeApplicationVersion || '0.2.2';
+  useEffect(() => {
+    AsyncStorage.getItem(LIBRARY_KEY).then(raw => {
+      if (raw) setBooks(JSON.parse(raw));
+      setLibraryReady(true);
+    }).catch(() => setLibraryReady(true));
+  }, []);
+  useEffect(() => {
+    if (libraryReady) AsyncStorage.setItem(LIBRARY_KEY, JSON.stringify(books)).catch(() => undefined);
+  }, [books, libraryReady]);
   const categories = ['All', ...Array.from(new Set(books.map(book => book.category)))];
   const visible = useMemo(() => books.filter(book => (screen !== 'favorites' || book.favorite) && (category === 'All' || book.category === category) && `${book.title} ${book.author}`.toLowerCase().includes(query.toLowerCase())), [books, category, query, screen]);
   const openBook = (book: Book) => { setSelected(book); setScreen('reader'); };
