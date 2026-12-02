@@ -22,7 +22,7 @@ jobs:
         shell: pwsh
         run: >-
           python -m PyInstaller --noconfirm --onefile --windowed
-          --name ReadBloomNative
+          --name ReadBloom-Desktop
           --add-data "app/assets/books/white-nights-fyodor-dostoevsky.pdf;assets/books"
           --exclude-module torch --exclude-module pandas --exclude-module scipy
           --exclude-module IPython --exclude-module onnxruntime --exclude-module tensorflow
@@ -33,4 +33,4 @@ jobs:
         with:
           name: Read Bloom ${{ github.ref_name }}
           generate_release_notes: true
-          files: dist/ReadBloomNative.exe
+          files: dist/ReadBloom-Desktop.exe

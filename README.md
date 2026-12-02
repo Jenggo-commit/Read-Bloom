@@ -20,10 +20,10 @@ This opens a real desktop window. It does not use a browser, localhost, or a web
 
 ```powershell
 cd app
-python -m PyInstaller --noconfirm --onefile --windowed --name ReadBloomNative native_app.py
+python -m PyInstaller --noconfirm --onefile --windowed --name ReadBloom-Desktop native_app.py
 ```
 
-Published `app/dist/ReadBloomNative.exe` as a GitHub Release asset. The website should link to the latest release rather than committing generated binaries to the source repository.
+Published `app/dist/ReadBloom-Desktop.exe` as a GitHub Release asset. The website should link to the latest release rather than committing generated binaries to the source repository.
 
 --jeng
 

@@ -119,7 +119,7 @@ class UpdateWorker(QThread):
                 request=urllib.request.Request(RELEASE_API,headers={"User-Agent":"Read-Bloom-Updater"})
                 with urllib.request.urlopen(request,timeout=8) as response: data=json.loads(response.read().decode("utf-8"))
                 latest=data.get("tag_name","").lstrip("v")
-                self.result.emit({"available":bool(latest and version_tuple(latest)>version_tuple(APP_VERSION)),"version":latest,"url":next((a.get("browser_download_url") for a in data.get("assets",[]) if a.get("name")=="ReadBloomNative.exe"),"")})
+                self.result.emit({"available":bool(latest and version_tuple(latest)>version_tuple(APP_VERSION)),"version":latest,"url":next((a.get("browser_download_url") for a in data.get("assets",[]) if a.get("name")=="ReadBloom-Desktop.exe"),"")})
             else:
                 with urllib.request.urlopen(self.asset_url,timeout=30) as response, open(self.target,"wb") as output:
                     while True:
@@ -254,7 +254,7 @@ class MainWindow(QMainWindow):
             QMessageBox.information(self,"Update unavailable",f"Read Bloom v{result['version']} is available, but no Windows asset was found yet."); return
         answer=QMessageBox.question(self,"Update available",f"Read Bloom v{result['version']} is ready. Download and restart now?\n\nYour local books, notes, and settings will stay on this device.",QMessageBox.Yes|QMessageBox.No)
         if answer==QMessageBox.Yes:
-            self.update_download=UpdateWorker(True,result["url"],Path(tempfile.gettempdir())/"ReadBloomNative.new.exe"); self.update_download.result.connect(self.finish_update); self.update_download.start()
+            self.update_download=UpdateWorker(True,result["url"],Path(tempfile.gettempdir())/"ReadBloom-Desktop.new.exe"); self.update_download.result.connect(self.finish_update); self.update_download.start()
     def finish_update(self, result):
         if result.get("error"):
             QMessageBox.warning(self,"Update failed",result["error"]); return
